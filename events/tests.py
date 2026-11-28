@@ -136,6 +136,27 @@ class EventPagesTest(SeededTestCase):
         self.assertContains(detail, event.banner_url)
         self.assertContains(detail, "Donate to Bethel")
 
+    def test_livestream_and_zoom_links_render_as_clickable_buttons(self):
+        event = Event.objects.create(
+            title="Online Bible Study",
+            start=aware(date.today() + timedelta(days=3), 19),
+            description="Older details remain clickable: https://example.com/notes",
+            livestream_url="https://www.youtube.com/watch?v=example123",
+            meeting_url="https://zoom.us/j/123456789",
+            is_public=True,
+        )
+        detail = self.client.get(reverse("events:public_detail", args=[event.pk]))
+        self.assertContains(detail, 'href="https://www.youtube.com/watch?v=example123"')
+        self.assertContains(detail, "Watch livestream")
+        self.assertContains(detail, 'href="https://zoom.us/j/123456789"')
+        self.assertContains(detail, "Join on Zoom")
+        self.assertContains(detail, 'href="https://example.com/notes"')
+
+        self.login("abraham")
+        portal_detail = self.client.get(event.get_absolute_url())
+        self.assertContains(portal_detail, "Watch livestream")
+        self.assertContains(portal_detail, "Join on Zoom")
+
     def test_one_time_event_is_promoted_above_recurring_events(self):
         today = date.today()
         Event.objects.create(

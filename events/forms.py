@@ -53,14 +53,14 @@ class EventForm(forms.ModelForm):
 
     class Meta:
         model = Event
-        fields = ("title", "kind", "ministry", "all_day", "location", "description", "banner", "banner_url", "repeat", "repeat_until", "is_public")
+        fields = ("title", "kind", "ministry", "all_day", "location", "description", "livestream_url", "meeting_url", "banner", "banner_url", "repeat", "repeat_until", "is_public")
         widgets = {
             "description": forms.Textarea(attrs={"rows": 4}),
             "repeat_until": forms.DateInput(attrs={"type": "date"}),
         }
 
     field_order = ("title", "kind", "ministry", "date", "start_time", "end_time", "end_date", "all_day",
-                   "location", "description", "banner", "flyer_upload", "banner_url", "repeat", "repeat_until", "is_public")
+                   "location", "description", "livestream_url", "meeting_url", "banner", "flyer_upload", "banner_url", "repeat", "repeat_until", "is_public")
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)

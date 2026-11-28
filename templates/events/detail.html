@@ -4,6 +4,8 @@
 <div class="page-head c-{{ event.color }}">
   <div><span class="eyebrow" style="color:var(--c)">{{ event.ministry.name|default:"Church-wide event" }} · {{ event.get_kind_display }}</span><h1>{{ event.title }}</h1></div>
   <div class="actions">
+    {% if event.livestream_url %}<a class="btn btn-primary btn-sm" href="{{ event.livestream_url }}" target="_blank" rel="noopener noreferrer">▶ Watch livestream</a>{% endif %}
+    {% if event.meeting_url %}<a class="btn btn-primary btn-sm" href="{{ event.meeting_url }}" target="_blank" rel="noopener noreferrer">Join on Zoom ↗</a>{% endif %}
     <a class="btn btn-ghost btn-sm" href="{{ gcal }}" target="_blank" rel="noopener">Add to Google Calendar</a>
     {% if can_edit %}<a class="btn btn-primary btn-sm" href="{% url 'events:edit' event.pk %}">Edit</a>{% endif %}
   </div>
@@ -17,7 +19,7 @@
       <tr><td class="muted">Visibility</td><td>{% if event.is_public %}Public website and portal{% else %}Portal only{% endif %}</td></tr>
       <tr><td class="muted">Added by</td><td>{{ event.created_by|default:"—" }}</td></tr>
     </tbody></table>
-    {% if event.description %}<div style="margin-top:16px">{{ event.description|linebreaks }}</div>{% endif %}
+    {% if event.description %}<div style="margin-top:16px">{{ event.description|urlize|linebreaks }}</div>{% endif %}
   </div></div>
   {% if event.repeat != 'none' %}
   <div class="panel"><div class="panel-head"><h3>Next dates</h3></div>

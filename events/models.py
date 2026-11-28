@@ -59,6 +59,16 @@ class Event(models.Model):
     all_day = models.BooleanField(default=False)
     location = models.CharField(max_length=200, blank=True)
     description = models.TextField(blank=True)
+    livestream_url = models.URLField(
+        "YouTube or livestream link",
+        blank=True,
+        help_text="Paste the full YouTube Live or other livestream URL. Visitors will see a Watch livestream button.",
+    )
+    meeting_url = models.URLField(
+        "Zoom or online meeting link",
+        blank=True,
+        help_text="Paste the full Zoom or online meeting URL. Visitors will see a Join online button.",
+    )
     banner = models.FileField(
         upload_to="events/%Y/%m/", blank=True,
         validators=[FileExtensionValidator(["jpg", "jpeg", "png", "webp"])],

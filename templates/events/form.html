@@ -8,6 +8,7 @@
     {% form_fields form "title" %}
     <div class="form-row">{% form_fields form "kind,ministry" %}</div>
     {% form_fields form "location,description" %}
+    <div class="form-row">{% form_fields form "livestream_url,meeting_url" %}</div>
     {% if event and event.banner_image_url %}
       <div class="current-event-image">
         <span class="small muted">Current flyer or banner</span>
