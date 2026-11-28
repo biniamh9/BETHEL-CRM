@@ -52,9 +52,9 @@ MINISTRIES = [
     ("Adult Bible Study", "purple", "Pitias", ["pitias"], "In-depth Bible study for adults."),
 ]
 
-STORY = """Since 2011, Bethel Eritrean Church has faithfully served Eritrean families and the broader community in the Atlanta, Georgia area.
+STORY = """Since 2001, Bethel Eritrean Church has faithfully served Eritrean families and the broader community in the Atlanta, Georgia area.
 
-For more than 15 years, our church has been more than a place of Sunday worship. It has been a spiritual home where families gather in faith, children learn biblical values, young people receive encouragement and mentorship, and generations come together in fellowship and service.
+For 25 years, our church has been more than a place of Sunday worship. In mid-June 2026, we joyfully celebrated our 25th anniversary and God’s faithfulness across generations. Bethel has been a spiritual home where families gather in faith, children learn biblical values, young people receive encouragement and mentorship, and generations come together in fellowship and service.
 
 As our congregation continues to grow, so does our need for a permanent place to worship and serve our community.
 
@@ -143,7 +143,7 @@ class Command(BaseCommand):
                 "story": STORY,
                 "goal_amount": goal,
                 "opening_balance": Decimal("200000"),
-                "opening_balance_label": "Saved by our members since 2011",
+                "opening_balance_label": "Saved by our members since 2001",
                 "start_date": date.today(),
             },
         )

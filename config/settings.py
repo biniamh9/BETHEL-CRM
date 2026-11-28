@@ -240,7 +240,9 @@ CHURCH = {
         "https://www.gofundme.com/f/building-a-home-for-bethel-eritrean-church-in-atlanta",
     ),
     "mailing_address": os.environ.get("CHURCH_MAILING_ADDRESS", "5915 Lawrenceville Hwy, Tucker, GA 30084"),
-    "founded": 2011,
+    "founded": 2001,
+    "anniversary_years": 25,
+    "anniversary_date": "June 2026",
 }
 
 if not DEBUG:
