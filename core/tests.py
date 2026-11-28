@@ -26,6 +26,8 @@ class DeploymentTest(TestCase):
         home = self.client.get(reverse("core:home"))
         self.assertContains(home, "25 years of God’s faithfulness")
         self.assertNotContains(home, "Since 2011")
+        self.assertContains(home, 'class="hero-motion-title"')
+        self.assertContains(home, 'class="hero-title-line hero-title-line-one"')
         visit = self.client.get(reverse("core:visit"))
         self.assertEqual(visit.status_code, 200)
         self.assertContains(visit, "<title>Plan Your Visit · Bethel Eritrean Church</title>", html=True)
