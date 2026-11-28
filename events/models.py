@@ -1,4 +1,5 @@
 import calendar as pycal
+import re
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
@@ -28,6 +29,7 @@ class Occurrence:
 
 
 class Event(models.Model):
+    URL_PATTERN = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
     class Kind(models.TextChoices):
         SERVICE = "service", "Worship service"
         PRAYER = "prayer", "Prayer"
@@ -91,6 +93,30 @@ class Event(models.Model):
 
     def __str__(self):
         return self.title
+
+    def _description_urls(self):
+        """Return clean HTTP(S) links pasted into legacy event descriptions."""
+        return [url.rstrip(".,;)") for url in self.URL_PATTERN.findall(self.description or "")]
+
+    @property
+    def meeting_link(self):
+        if self.meeting_url:
+            return self.meeting_url
+        meeting_hosts = ("zoom.us/", "meet.google.com/", "teams.microsoft.com/", "teams.live.com/")
+        return next((url for url in self._description_urls() if any(host in url.lower() for host in meeting_hosts)), "")
+
+    @property
+    def livestream_link(self):
+        if self.livestream_url:
+            return self.livestream_url
+        video_hosts = ("youtube.com/", "youtu.be/", "vimeo.com/")
+        return next((url for url in self._description_urls() if any(host in url.lower() for host in video_hosts)), "")
+
+    @property
+    def public_summary(self):
+        """Description copy without long URLs that are presented as buttons."""
+        summary = self.URL_PATTERN.sub("", self.description or "")
+        return " ".join(summary.split())
 
     def get_absolute_url(self):
         return reverse("events:detail", args=[self.pk])

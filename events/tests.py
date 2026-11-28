@@ -157,6 +157,29 @@ class EventPagesTest(SeededTestCase):
         self.assertContains(portal_detail, "Watch livestream")
         self.assertContains(portal_detail, "Join on Zoom")
 
+    def test_legacy_zoom_link_in_description_becomes_join_button(self):
+        youth = Ministry.objects.get(slug="youth-kids-ministry")
+        zoom_url = "https://us02web.zoom.us/j/83558411473?pwd=ExampleToken"
+        event = Event.objects.create(
+            title="Bible Study via Zoom",
+            ministry=youth,
+            start=aware(date.today() + timedelta(days=4), 19),
+            description=zoom_url,
+            repeat=Event.Repeat.WEEKLY,
+            is_public=True,
+        )
+        self.assertEqual(event.meeting_link, zoom_url)
+        self.assertEqual(event.public_summary, "")
+
+        ministry_page = self.client.get(youth.get_public_url())
+        self.assertContains(ministry_page, "Join on Zoom")
+        self.assertContains(ministry_page, reverse("events:public_detail", args=[event.pk]))
+        self.assertContains(ministry_page, "https://us02web.zoom.us/j/83558411473?pwd=ExampleToken")
+        self.assertNotContains(ministry_page, f"<p>{zoom_url}</p>", html=True)
+
+        event_page = self.client.get(reverse("events:public_detail", args=[event.pk]))
+        self.assertContains(event_page, "Join on Zoom")
+
     def test_one_time_event_is_promoted_above_recurring_events(self):
         today = date.today()
         Event.objects.create(

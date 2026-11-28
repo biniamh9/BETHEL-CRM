@@ -4,8 +4,8 @@
 <div class="page-head c-{{ event.color }}">
   <div><span class="eyebrow" style="color:var(--c)">{{ event.ministry.name|default:"Church-wide event" }} · {{ event.get_kind_display }}</span><h1>{{ event.title }}</h1></div>
   <div class="actions">
-    {% if event.livestream_url %}<a class="btn btn-primary btn-sm" href="{{ event.livestream_url }}" target="_blank" rel="noopener noreferrer">▶ Watch livestream</a>{% endif %}
-    {% if event.meeting_url %}<a class="btn btn-primary btn-sm" href="{{ event.meeting_url }}" target="_blank" rel="noopener noreferrer">Join on Zoom ↗</a>{% endif %}
+    {% if event.livestream_link %}<a class="btn btn-primary btn-sm" href="{{ event.livestream_link }}" target="_blank" rel="noopener noreferrer">▶ Watch livestream</a>{% endif %}
+    {% if event.meeting_link %}<a class="btn btn-primary btn-sm" href="{{ event.meeting_link }}" target="_blank" rel="noopener noreferrer">Join on Zoom ↗</a>{% endif %}
     <a class="btn btn-ghost btn-sm" href="{{ gcal }}" target="_blank" rel="noopener">Add to Google Calendar</a>
     {% if can_edit %}<a class="btn btn-primary btn-sm" href="{% url 'events:edit' event.pk %}">Edit</a>{% endif %}
   </div>
