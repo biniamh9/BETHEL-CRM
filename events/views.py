@@ -2,6 +2,7 @@ import calendar as pycal
 import hmac
 from collections import defaultdict
 from datetime import date, timedelta
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -44,6 +45,11 @@ def month(request, year=None, month=None):
     year, month = year or today.year, month or today.month
     if not 1 <= month <= 12:
         return redirect("events:calendar")
+    focus = None
+    try:
+        focus = date.fromisoformat(request.GET.get("focus", ""))
+    except ValueError:
+        pass
     weeks = pycal.Calendar(firstweekday=6).monthdatescalendar(year, month)  # weeks start on Sunday
     first, last = weeks[0][0], weeks[-1][-1]
     qs, slug, ministry = _events_for(request)
@@ -64,9 +70,15 @@ def month(request, year=None, month=None):
 
     prev_m = date(year, month, 1) - timedelta(days=1)
     next_m = date(year, month, 28) + timedelta(days=7)
-    keep = request.GET.urlencode()
+    navigation_params = {}
+    if slug:
+        navigation_params["ministry"] = slug
+    if show_activities:
+        navigation_params["activities"] = "1"
+    keep = urlencode(navigation_params)
     return render(request, "events/calendar.html", {
-        "weeks": [[{"date": d, "items": by_day.get(d, []), "other": d.month != month, "today": d == today}
+        "weeks": [[{"date": d, "items": by_day.get(d, []), "other": d.month != month, "today": d == today,
+                    "focused": d == focus}
                    for d in week] for week in weeks],
         "month_start": date(year, month, 1),
         "prev_url": reverse("events:calendar_month", args=[prev_m.year, prev_m.month]) + (f"?{keep}" if keep else ""),
@@ -75,7 +87,34 @@ def month(request, year=None, month=None):
         "ministries": Ministry.objects.all(), "slug": slug, "show_activities": show_activities,
         "weekdays": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
         "kids_2027_url": reverse("events:calendar_month", args=[2027, 1]) + "?ministry=youth-kids-ministry",
+        "navigation_params": navigation_params,
     })
+
+
+@login_required
+def calendar_jump(request):
+    raw_date = request.GET.get("date_target", "").strip()
+    raw_month = request.GET.get("month_target", "").strip()
+    target = None
+    try:
+        if raw_date:
+            target = date.fromisoformat(raw_date)
+        elif raw_month:
+            target = date.fromisoformat(f"{raw_month}-01")
+    except ValueError:
+        target = None
+    if not target:
+        messages.warning(request, "Choose a valid date or month.")
+        return redirect("events:calendar")
+    params = {}
+    if request.GET.get("ministry"):
+        params["ministry"] = request.GET["ministry"]
+    if request.GET.get("activities") == "1":
+        params["activities"] = "1"
+    if raw_date:
+        params["focus"] = target.isoformat()
+    url = reverse("events:calendar_month", args=[target.year, target.month])
+    return redirect(url + (f"?{urlencode(params)}" if params else ""))
 
 
 @login_required

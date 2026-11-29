@@ -116,6 +116,25 @@ class EventPagesTest(SeededTestCase):
         self.assertContains(upcoming, 'aria-label="Filter events by date range"')
         calendar = self.client.get(reverse("events:calendar"))
         self.assertContains(calendar, 'aria-label="Filter calendar by ministry"')
+        self.assertContains(calendar, 'type="month"')
+        self.assertContains(calendar, 'type="date"')
+
+    def test_calendar_can_jump_directly_to_month_or_exact_date(self):
+        self.login("abraham")
+        jump = reverse("events:calendar_jump")
+        month_response = self.client.get(jump, {
+            "month_target": "2027-09", "ministry": "youth-kids-ministry", "activities": "1",
+        })
+        self.assertRedirects(
+            month_response,
+            reverse("events:calendar_month", args=[2027, 9]) + "?ministry=youth-kids-ministry&activities=1",
+            fetch_redirect_response=False,
+        )
+        date_response = self.client.get(jump, {"date_target": "2027-06-06"})
+        destination = reverse("events:calendar_month", args=[2027, 6]) + "?focus=2027-06-06"
+        self.assertRedirects(date_response, destination, fetch_redirect_response=False)
+        focused = self.client.get(destination)
+        self.assertContains(focused, 'id="day-2027-06-06" class="cal-day focused"')
 
     def test_pages_render_for_each_role(self):
         e = Event.objects.first()

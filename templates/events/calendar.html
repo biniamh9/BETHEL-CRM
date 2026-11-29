@@ -11,6 +11,21 @@
     {% if user.can_create_events %}<a class="btn btn-primary btn-sm" href="{% url 'events:new' %}">+ New event</a>{% endif %}
   </div>
 </div>
+<section class="calendar-jump-panel" aria-label="Jump to a calendar date">
+  <form method="get" action="{% url 'events:calendar_jump' %}">
+    <label for="month-target">Jump to month</label>
+    <input id="month-target" type="month" name="month_target" value="{{ month_start|date:'Y-m' }}" required>
+    {% if slug %}<input type="hidden" name="ministry" value="{{ slug }}">{% endif %}{% if show_activities %}<input type="hidden" name="activities" value="1">{% endif %}
+    <button class="btn btn-ghost btn-sm">View month</button>
+  </form>
+  <span class="calendar-jump-divider" aria-hidden="true">or</span>
+  <form method="get" action="{% url 'events:calendar_jump' %}">
+    <label for="date-target">Go to exact date</label>
+    <input id="date-target" type="date" name="date_target" required>
+    {% if slug %}<input type="hidden" name="ministry" value="{{ slug }}">{% endif %}{% if show_activities %}<input type="hidden" name="activities" value="1">{% endif %}
+    <button class="btn btn-primary btn-sm">Go to date</button>
+  </form>
+</section>
 <div class="panel">
   {% include "events/_filters.html" %}
   <div class="filters" style="border-top:0;padding-top:0;margin-top:-8px;background:#fdfbf7">
@@ -20,7 +35,7 @@
     <div class="cal-head">{% for w in weekdays %}<div>{{ w }}</div>{% endfor %}</div>
     {% for week in weeks %}<div class="cal-week">
       {% for day in week %}
-      <div class="cal-day{% if day.other %} other{% endif %}{% if day.today %} today{% endif %}">
+      <div id="day-{{ day.date|date:'Y-m-d' }}" class="cal-day{% if day.other %} other{% endif %}{% if day.today %} today{% endif %}{% if day.focused %} focused{% endif %}">
         <div class="cal-num">
           <span>{{ day.date.day }}</span>
           {% if user.can_create_events and not day.other %}<a class="cal-add" href="{% url 'events:new' %}?date={{ day.date|date:'Y-m-d' }}{% if slug and slug != 'church' %}&amp;ministry={{ slug }}{% endif %}" title="Add event on {{ day.date|date:'M j' }}">+</a>{% endif %}

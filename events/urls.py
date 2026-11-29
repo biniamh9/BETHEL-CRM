@@ -7,6 +7,7 @@ app_name = "events"
 urlpatterns = [
     path("portal/calendar/", views.month, name="calendar"),
     path("portal/calendar/<int:year>/<int:month>/", views.month, name="calendar_month"),
+    path("portal/calendar/jump/", views.calendar_jump, name="calendar_jump"),
     path("portal/events/", views.upcoming, name="upcoming"),
     path("portal/events/new/", views.edit, name="new"),
     path("portal/events/<int:pk>/", views.detail, name="detail"),
