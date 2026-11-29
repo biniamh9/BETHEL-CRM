@@ -1,4 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "python vercel_build.py"
+  "buildCommand": "python vercel_build.py",
+  "crons": [
+    {"path": "/api/cron/sunday-announcements/", "schedule": "0 23 * * 6"}
+  ]
 }

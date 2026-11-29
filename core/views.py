@@ -12,7 +12,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
 from accounts.models import User
-from events.models import Event
+from events.announcements import next_sunday
+from events.models import Event, SundayAnnouncementDigest
 from fundraising.models import Campaign, Donation
 from ministries.models import Activity, BirthdayCelebration, GalleryAlbum, GalleryPhoto, Ministry, MinistryInquiry, StudentAchievement
 from accounts.decorators import admin_required
@@ -448,4 +449,8 @@ def portal(request):
     if user.role == User.Role.MEMBER and not user.is_superuser:
         ctx["my_gifts_total"] = Donation.objects.filter(
             donor__user=user, status=Donation.Status.SUCCEEDED).aggregate(t=Sum("amount"))["t"] or 0
+    if user.can_manage_announcements:
+        sunday = next_sunday()
+        ctx["sunday_digest"] = SundayAnnouncementDigest.objects.filter(sunday_date=sunday).first()
+        ctx["sunday_digest_date"] = sunday
     return render(request, "core/portal.html", ctx)

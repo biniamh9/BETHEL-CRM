@@ -17,6 +17,7 @@
       {% if event.repeat != 'none' %}<tr><td class="muted">Repeats</td><td>{{ event.get_repeat_display }}{% if event.repeat_until %} until {{ event.repeat_until|date:"F j, Y" }}{% endif %}</td></tr>{% endif %}
       {% if event.location %}<tr><td class="muted">Where</td><td>{{ event.location }}</td></tr>{% endif %}
       <tr><td class="muted">Visibility</td><td>{% if event.is_public %}Public website and portal{% else %}Portal only{% endif %}</td></tr>
+      <tr><td class="muted">Sunday announcements</td><td>{% if event.include_in_announcements %}Included{% if event.announcement_start %} from {{ event.announcement_start|date:"M j, Y" }}{% endif %}{% if event.announcement_end %} through {{ event.announcement_end|date:"M j, Y" }}{% endif %}{% else %}Not included{% endif %}</td></tr>
       <tr><td class="muted">Added by</td><td>{{ event.created_by|default:"—" }}</td></tr>
     </tbody></table>
     {% if event.description %}<div style="margin-top:16px">{{ event.description|urlize|linebreaks }}</div>{% endif %}

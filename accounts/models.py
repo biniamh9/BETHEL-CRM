@@ -87,6 +87,11 @@ class User(AbstractUser):
     def can_create_events(self):
         return self.can_create_churchwide_events or self.led_ministries.exists()
 
+    @property
+    def can_manage_announcements(self):
+        """Review and distribute the elders' weekly Sunday announcement sheet."""
+        return self.is_church_admin or self.role == self.Role.ELDER
+
     def can_edit_event(self, event):
         if self.is_church_admin or event.created_by_id == self.pk:
             return True

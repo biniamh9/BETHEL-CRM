@@ -1,0 +1,40 @@
+{% extends "base_portal.html" %}
+{% block page_title %}Sunday announcements{% endblock %}
+{% block content %}
+<div class="page-head announcement-page-head">
+  <div><span class="eyebrow">Elders’ weekly briefing</span><h1>Sunday announcements</h1><p class="muted">Calendar events and church updates prepared for {{ digest.sunday_date|date:"l, F j, Y" }}.</p></div>
+  <div class="actions no-print"><button class="btn btn-ghost btn-sm" type="button" onclick="window.print()">Print announcement sheet</button></div>
+</div>
+
+<div class="announcement-toolbar no-print">
+  <a class="btn btn-ghost btn-sm" href="{% url 'events:announcements_date' previous_sunday|date:'Y-m-d' %}">← Previous Sunday</a>
+  <span class="badge {% if digest.status == 'ready' %}ok{% else %}pending{% endif %}">{{ digest.get_status_display }}</span>
+  <a class="btn btn-ghost btn-sm" href="{% url 'events:announcements_date' next_sunday|date:'Y-m-d' %}">Next Sunday →</a>
+</div>
+
+<form method="post" class="announcement-workspace">{% csrf_token %}
+  <section class="panel announcement-notes">
+    <div class="panel-head"><div><span class="eyebrow">Not on the calendar</span><h2>Church updates</h2></div><span class="small muted no-print">Pastoral notes, prayer reminders, and other updates</span></div>
+    <div class="panel-body"><textarea name="church_updates" rows="7" placeholder="Add the updates an elder should read to the congregation…">{{ digest.church_updates }}</textarea></div>
+  </section>
+
+  <section class="panel announcement-events">
+    <div class="panel-head"><div><span class="eyebrow">Next two weeks</span><h2>From the church calendar</h2></div><a class="small no-print" href="{% url 'events:upcoming' %}">Manage events →</a></div>
+    {% for occurrence in occurrences %}
+      <article class="announcement-item c-{{ occurrence.event.color }}">
+        <div class="announcement-date"><strong>{{ occurrence.start|date:"j" }}</strong><span>{{ occurrence.start|date:"M" }}</span><small>{{ occurrence.start|date:"D" }}</small></div>
+        <div><span class="eyebrow">{{ occurrence.event.ministry.name|default:"Church-wide" }}</span><h3>{{ occurrence.event.title }}</h3><p><strong>{% if occurrence.event.all_day %}All day{% else %}{{ occurrence.start|time:"g:i A" }}{% endif %}{% if occurrence.event.location %} · {{ occurrence.event.location }}{% endif %}</strong></p><p>{{ occurrence.event.announcement_summary }}</p><a class="small no-print" href="{% url 'events:edit' occurrence.event.pk %}">Edit announcement wording →</a></div>
+      </article>
+    {% empty %}<div class="empty">No calendar events are selected for this announcement window. Edit an event and enable “Include in Sunday announcements.”</div>{% endfor %}
+  </section>
+
+  <div class="form-actions no-print">
+    <button class="btn btn-ghost" name="action" value="save">Save updates</button>
+    {% if digest.status == 'ready' %}<button class="btn btn-ghost" name="action" value="draft">Return to draft</button>{% else %}<button class="btn btn-primary" name="action" value="ready">Mark ready for Sunday</button>{% endif %}
+    <button class="btn btn-primary" name="action" value="email">Email elders</button>
+    {% if digest.emailed_at %}<span class="small muted">Last emailed {{ digest.emailed_at|date:"M j, g:i A" }}</span>{% endif %}
+  </div>
+</form>
+
+{% if history %}<section class="panel no-print"><div class="panel-head"><h3>Recent announcement sheets</h3></div><ul class="feed">{% for item in history %}<li><time>{{ item.sunday_date|date:"M j" }}</time><div><a href="{% url 'events:announcements_date' item.sunday_date|date:'Y-m-d' %}"><b>{{ item.sunday_date|date:"F j, Y" }}</b></a><div class="small muted">{{ item.get_status_display }}{% if item.reviewed_by %} · reviewed by {{ item.reviewed_by }}{% endif %}</div></div></li>{% endfor %}</ul></section>{% endif %}
+{% endblock %}

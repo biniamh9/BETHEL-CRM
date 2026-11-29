@@ -9,7 +9,7 @@ from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from events.models import Event
+from events.models import Event, SundayAnnouncementDigest
 from fundraising.tests import SeededTestCase
 from ministries.models import GalleryAlbum, GalleryPhoto, Ministry
 from resources.models import Resource
@@ -50,6 +50,57 @@ class RepeatTest(SeededTestCase):
 
 
 class EventPagesTest(SeededTestCase):
+    def test_elders_prepare_weekly_sunday_announcement_digest(self):
+        from accounts.models import User
+
+        elder = User.objects.create_user(
+            "announcement-elder", "elder-announcements@example.org", "Bethel-Test-2026",
+            role=User.Role.ELDER,
+        )
+        sunday = date.today() + timedelta(days=(6 - date.today().weekday()) % 7)
+        included = Event.objects.create(
+            title="Community fellowship", start=aware(sunday + timedelta(days=3), 18),
+            description="Please invite families and friends.", include_in_announcements=True,
+        )
+        Event.objects.create(
+            title="Private planning", start=aware(sunday + timedelta(days=4), 18),
+            include_in_announcements=False,
+        )
+        self.client.force_login(elder)
+        page = self.client.get(reverse("events:announcements"))
+        self.assertContains(page, "Sunday announcements")
+        self.assertContains(page, included.title)
+        self.assertNotContains(page, "Private planning")
+        saved = self.client.post(reverse("events:announcements"), {
+            "church_updates": "Please remember the building fund.", "action": "ready",
+        })
+        digest = SundayAnnouncementDigest.objects.get(sunday_date=sunday)
+        self.assertRedirects(saved, reverse("events:announcements_date", args=[sunday.isoformat()]))
+        self.assertEqual(digest.status, SundayAnnouncementDigest.Status.READY)
+        self.assertEqual(digest.reviewed_by, elder)
+
+    def test_member_cannot_manage_sunday_announcements(self):
+        from accounts.models import User
+
+        member = User.objects.create_user("announcement-member", password="Bethel-Test-2026")
+        self.client.force_login(member)
+        self.assertEqual(self.client.get(reverse("events:announcements")).status_code, 403)
+
+    @override_settings(CRON_SECRET="test-cron-secret", EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_protected_cron_creates_and_emails_digest(self):
+        from accounts.models import User
+        from django.core import mail
+
+        User.objects.create_user(
+            "cron-elder", "cron-elder@example.org", "Bethel-Test-2026", role=User.Role.ELDER,
+        )
+        endpoint = reverse("events:announcement_cron")
+        self.assertEqual(self.client.get(endpoint).status_code, 401)
+        response = self.client.get(endpoint, HTTP_AUTHORIZATION="Bearer test-cron-secret")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(SundayAnnouncementDigest.objects.filter(sunday_date__gte=date.today()).exists())
+        self.assertEqual(len(mail.outbox), 1)
+
     def test_2027_kids_program_calendar_shortcut_and_admin_management(self):
         self.login("abraham")
         response = self.client.get(reverse("events:calendar_month", args=[2027, 1]), {

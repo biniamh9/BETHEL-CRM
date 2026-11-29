@@ -85,6 +85,21 @@ class Event(models.Model):
     repeat = models.CharField(max_length=10, choices=Repeat.choices, default=Repeat.NONE)
     repeat_until = models.DateField(null=True, blank=True, help_text="Last date it repeats. Leave empty to repeat indefinitely.")
     is_public = models.BooleanField("Show on the public website", default=False, help_text="Visitors will see it on the Events page and home page.")
+    include_in_announcements = models.BooleanField(
+        "Include in Sunday announcements", default=True,
+        help_text="Adds this event to the elders’ weekly announcement sheet while it is upcoming.",
+    )
+    announcement_text = models.TextField(
+        blank=True, help_text="Optional short wording for the elder to read. The event description is used when blank.",
+    )
+    announcement_start = models.DateField(
+        null=True, blank=True,
+        help_text="Optional. Do not show this event on announcement sheets before this date.",
+    )
+    announcement_end = models.DateField(
+        null=True, blank=True,
+        help_text="Optional. Stop including this event after this date.",
+    )
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -117,6 +132,20 @@ class Event(models.Model):
         """Description copy without long URLs that are presented as buttons."""
         summary = self.URL_PATTERN.sub("", self.description or "")
         return " ".join(summary.split())
+
+    @property
+    def announcement_summary(self):
+        return " ".join((self.announcement_text or self.public_summary or self.title).split())
+
+    def should_announce_on(self, sunday):
+        if not self.include_in_announcements:
+            return False
+        if self.announcement_start and sunday < self.announcement_start:
+            return False
+        if self.announcement_end and sunday > self.announcement_end:
+            return False
+        # The normal weekly service is understood and should not crowd the sheet.
+        return not (self.kind == self.Kind.SERVICE and self.repeat != self.Repeat.NONE)
 
     def get_absolute_url(self):
         return reverse("events:detail", args=[self.pk])
@@ -203,3 +232,29 @@ class Event(models.Model):
             "details": self.description, "location": self.location, "ctz": settings.TIME_ZONE,
         }
         return "https://calendar.google.com/calendar/render?" + urlencode(params)
+
+
+class SundayAnnouncementDigest(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        READY = "ready", "Ready for Sunday"
+
+    sunday_date = models.DateField(unique=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
+    church_updates = models.TextField(
+        blank=True,
+        help_text="Pastoral notes, prayer reminders, and updates that are not calendar events.",
+    )
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="reviewed_sunday_digests",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    emailed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-sunday_date"]
+
+    def __str__(self):
+        return f"Sunday announcements — {self.sunday_date:%B %-d, %Y}"

@@ -6,6 +6,12 @@
   {% if my_ministries %}<div class="actions">{% for m in my_ministries %}<a class="btn btn-primary btn-sm" href="{% url 'ministries:activity_new' m.slug %}">+ Log {{ m.name }} activity</a>{% endfor %}</div>{% endif %}
 </div>
 
+{% if user.can_manage_announcements %}
+<div class="panel portal-alert-panel sunday-digest-alert">
+  <div class="panel-body"><div><span class="eyebrow">For the elders</span><h3>This Sunday’s announcement sheet</h3><p class="muted">Review the calendar and prepare what will be shared with the congregation on {{ sunday_digest_date|date:"F j" }}.</p></div><div><span class="badge {% if sunday_digest.status == 'ready' %}ok{% else %}pending{% endif %}">{% if sunday_digest %}{{ sunday_digest.get_status_display }}{% else %}Not started{% endif %}</span><a class="btn btn-primary btn-sm" href="{% url 'events:announcements' %}">Open announcements →</a></div></div>
+</div>
+{% endif %}
+
 {% if pending_ministry_inquiries %}
 <div class="panel portal-alert-panel">
   <div class="panel-head"><h3>New ministry requests</h3><span class="badge pending">{{ pending_ministry_inquiries|length }} pending</span></div>

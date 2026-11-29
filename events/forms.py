@@ -53,14 +53,17 @@ class EventForm(forms.ModelForm):
 
     class Meta:
         model = Event
-        fields = ("title", "kind", "ministry", "all_day", "location", "description", "livestream_url", "meeting_url", "banner", "banner_url", "repeat", "repeat_until", "is_public")
+        fields = ("title", "kind", "ministry", "all_day", "location", "description", "livestream_url", "meeting_url", "banner", "banner_url", "repeat", "repeat_until", "is_public", "include_in_announcements", "announcement_text", "announcement_start", "announcement_end")
         widgets = {
             "description": forms.Textarea(attrs={"rows": 4}),
+            "announcement_text": forms.Textarea(attrs={"rows": 3}),
+            "announcement_start": forms.DateInput(attrs={"type": "date"}),
+            "announcement_end": forms.DateInput(attrs={"type": "date"}),
             "repeat_until": forms.DateInput(attrs={"type": "date"}),
         }
 
     field_order = ("title", "kind", "ministry", "date", "start_time", "end_time", "end_date", "all_day",
-                   "location", "description", "livestream_url", "meeting_url", "banner", "flyer_upload", "banner_url", "repeat", "repeat_until", "is_public")
+                   "location", "description", "livestream_url", "meeting_url", "banner", "flyer_upload", "banner_url", "repeat", "repeat_until", "is_public", "include_in_announcements", "announcement_text", "announcement_start", "announcement_end")
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -145,5 +148,7 @@ class EventForm(forms.ModelForm):
             self.add_error("end_date", "Repeating events can't run longer than a week.")
         if data.get("repeat_until") and data["repeat_until"] < d:
             self.add_error("repeat_until", "Must be on or after the first date.")
+        if data.get("announcement_start") and data.get("announcement_end") and data["announcement_end"] < data["announcement_start"]:
+            self.add_error("announcement_end", "The announcement end date must be on or after its start date.")
         self.instance.start, self.instance.end = start, end
         return data

@@ -1,19 +1,24 @@
 import calendar as pycal
+import hmac
 from collections import defaultdict
 from datetime import date, timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.conf import settings
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 
 from ministries.models import Activity, Ministry, MinistryInquiry
 
+from accounts.models import User
+from .announcements import announcement_occurrences, digest_path, email_digest, next_sunday
 from .forms import ChildEventRegistrationForm, EventForm
-from .models import Event
+from .models import Event, SundayAnnouncementDigest
 
 
 def _ministry_filter(request):
@@ -132,6 +137,84 @@ def delete(request, pk):
         messages.success(request, "Event deleted.")
         return redirect("events:upcoming")
     return redirect(event)
+
+
+def _require_announcement_manager(request):
+    if not request.user.can_manage_announcements:
+        raise PermissionDenied
+
+
+@login_required
+def announcements(request, sunday=None):
+    _require_announcement_manager(request)
+    try:
+        sunday_date = date.fromisoformat(sunday) if sunday else next_sunday()
+    except ValueError as exc:
+        raise Http404 from exc
+    if sunday_date.weekday() != 6:
+        raise Http404
+    digest, _ = SundayAnnouncementDigest.objects.get_or_create(sunday_date=sunday_date)
+    if request.method == "POST":
+        action = request.POST.get("action", "save")
+        digest.church_updates = request.POST.get("church_updates", "").strip()
+        update_fields = ["church_updates", "updated_at"]
+        if action == "ready":
+            digest.status = SundayAnnouncementDigest.Status.READY
+            digest.reviewed_by = request.user
+            digest.reviewed_at = timezone.now()
+            update_fields += ["status", "reviewed_by", "reviewed_at"]
+            messages.success(request, "The announcement sheet is ready for Sunday.")
+        elif action == "draft":
+            digest.status = SundayAnnouncementDigest.Status.DRAFT
+            digest.reviewed_by = None
+            digest.reviewed_at = None
+            update_fields += ["status", "reviewed_by", "reviewed_at"]
+            messages.success(request, "The announcement sheet is back in draft.")
+        elif action == "email":
+            digest.save(update_fields=update_fields)
+            try:
+                sent = email_digest(digest, request.build_absolute_uri(digest_path(digest)))
+            except Exception:
+                messages.error(request, "Email could not be sent. Check the portal email settings and try again.")
+            else:
+                if sent:
+                    digest.emailed_at = timezone.now()
+                    digest.save(update_fields=["emailed_at", "updated_at"])
+                    messages.success(request, "The announcement sheet was emailed to active elders and administrators.")
+                else:
+                    messages.warning(request, "No active elder or administrator has an email address on their account.")
+            return redirect(digest_path(digest))
+        else:
+            messages.success(request, "Church updates saved.")
+        digest.save(update_fields=update_fields)
+        return redirect(digest_path(digest))
+    history = SundayAnnouncementDigest.objects.exclude(pk=digest.pk)[:8]
+    return render(request, "events/announcements.html", {
+        "digest": digest,
+        "occurrences": announcement_occurrences(sunday_date),
+        "previous_sunday": sunday_date - timedelta(days=7),
+        "next_sunday": sunday_date + timedelta(days=7),
+        "history": history,
+    })
+
+
+def announcement_cron(request):
+    secret = settings.CRON_SECRET
+    supplied = request.headers.get("Authorization", "").removeprefix("Bearer ")
+    if not secret:
+        return HttpResponse("CRON_SECRET is not configured", status=503)
+    if not supplied or not hmac.compare_digest(secret, supplied):
+        return HttpResponse("Unauthorized", status=401)
+    sunday_date = next_sunday()
+    digest, created = SundayAnnouncementDigest.objects.get_or_create(sunday_date=sunday_date)
+    if digest.emailed_at:
+        return HttpResponse("Digest already emailed")
+    absolute_url = request.build_absolute_uri(digest_path(digest))
+    sent = email_digest(digest, absolute_url)
+    if sent:
+        digest.emailed_at = timezone.now()
+        digest.save(update_fields=["emailed_at", "updated_at"])
+    return HttpResponse(f"Digest {'created' if created else 'updated'}; email deliveries: {sent}")
 
 
 def public_events(request):
