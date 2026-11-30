@@ -212,7 +212,10 @@ select[multiple] { min-height: 120px; }
 .side .brand { color: #fff; margin: 0 6px 22px; }
 .side .brand span { color: #9aa3bd; }
 .side .brand img { background: #fff; border-radius: 10px; padding: 3px; }
-.side h4 { font: 600 .7rem var(--sans); letter-spacing: .14em; text-transform: uppercase; color: #8c96b3; margin: 18px 10px 6px; }
+.side h4 { display:flex; align-items:center; gap:8px; font: 700 .65rem var(--sans); letter-spacing: .16em; text-transform: uppercase; color: #9da8c5; margin: 22px 10px 7px; }
+.side h4:first-child { margin-top: 0; }
+.side h4:not(:first-child)::before { content:""; width:14px; height:1px; background:rgba(255,255,255,.22); }
+.portal-nav > a,.portal-nav > details { margin-bottom:2px; }
 .side a { display: flex; align-items: center; gap: 10px; color: #dfe3ee; text-decoration: none; padding: 8px 10px; border-radius: 8px; font-size: .93rem; }
 .side a:hover { background: rgba(255, 255, 255, .07); color: #fff; }
 .side a.on { background: rgba(201, 150, 43, .18); color: #fff; box-shadow: inset 3px 0 0 var(--gold); }
