@@ -1,0 +1,20 @@
+{% extends "base_portal.html" %}
+{% block page_title %}Ministry announcement submissions{% endblock %}
+{% block content %}
+<div class="page-head"><div><span class="eyebrow">Sunday announcement workflow</span><h1>{% if user.can_manage_announcements %}Ministry submissions{% else %}Your announcement submissions{% endif %}</h1><p class="muted">Ministry leaders submit by Friday; elders review the wording before Sunday.</p></div>{% if can_submit %}<a class="btn btn-primary btn-sm" href="{% url 'events:submission_new' %}">+ Submit announcement</a>{% endif %}</div>
+
+<form class="filters" method="get"><select name="status" aria-label="Filter submissions by status" onchange="this.form.submit()"><option value="">All statuses</option><option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>Pending elder review</option><option value="approved" {% if status_filter == 'approved' %}selected{% endif %}>Approved</option><option value="changes" {% if status_filter == 'changes' %}selected{% endif %}>Changes requested</option><option value="rejected" {% if status_filter == 'rejected' %}selected{% endif %}>Not included</option></select>{% if user.can_manage_announcements and pending_count %}<span class="badge pending">{{ pending_count }} awaiting review</span>{% endif %}</form>
+
+<div class="submission-grid">
+{% for item in submissions %}
+  <article class="panel submission-card priority-{{ item.priority }}">
+    <div class="panel-head"><div><span class="eyebrow">{{ item.ministry.name }} · {{ item.target_sunday|date:"M j, Y" }}</span><h2>{{ item.title }}</h2></div><span class="badge {% if item.status == 'approved' %}ok{% elif item.status == 'pending' %}pending{% endif %}">{{ item.get_status_display }}</span></div>
+    <div class="panel-body"><p class="submission-message">{{ item.message|linebreaksbr }}</p><p class="small muted">{{ item.get_priority_display }} priority · Submitted by {{ item.submitted_by }} on {{ item.created_at|date:"M j, g:i A" }}</p>{% if item.reviewer_note %}<div class="reviewer-note"><strong>Elder note</strong><p>{{ item.reviewer_note|linebreaksbr }}</p></div>{% endif %}</div>
+    <div class="submission-actions">
+      {% if item.status == 'pending' or item.status == 'changes' %}{% if item.submitted_by_id == user.pk or user.can_manage_announcements %}<a class="btn btn-ghost btn-sm" href="{% url 'events:submission_edit' item.pk %}">Edit</a>{% endif %}{% endif %}
+      {% if user.can_manage_announcements and item.status == 'pending' %}<form method="post" action="{% url 'events:submission_review' item.pk %}">{% csrf_token %}<label for="note-{{ item.pk }}">Review note <span class="muted">(required when requesting changes)</span></label><textarea id="note-{{ item.pk }}" name="reviewer_note" rows="2" placeholder="Optional approval note or explain what should change"></textarea><div><button class="btn btn-primary btn-sm" name="decision" value="approve">Approve</button><button class="btn btn-ghost btn-sm" name="decision" value="changes">Request changes</button><button class="btn btn-danger btn-sm" name="decision" value="reject">Do not include</button></div></form>{% endif %}
+    </div>
+  </article>
+{% empty %}<div class="panel"><div class="empty">No announcement submissions match this view.{% if can_submit %} <a href="{% url 'events:submission_new' %}">Submit the first one.</a>{% endif %}</div></div>{% endfor %}
+</div>
+{% endblock %}

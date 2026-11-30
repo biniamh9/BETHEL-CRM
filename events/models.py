@@ -258,3 +258,55 @@ class SundayAnnouncementDigest(models.Model):
 
     def __str__(self):
         return f"Sunday announcements — {self.sunday_date:%B %-d, %Y}"
+
+
+class AnnouncementSubmission(models.Model):
+    class Priority(models.TextChoices):
+        NORMAL = "normal", "Normal"
+        IMPORTANT = "important", "Important"
+        URGENT = "urgent", "Urgent"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending elder review"
+        APPROVED = "approved", "Approved"
+        CHANGES = "changes", "Changes requested"
+        REJECTED = "rejected", "Not included"
+
+    ministry = models.ForeignKey("ministries.Ministry", on_delete=models.CASCADE, related_name="announcement_submissions")
+    target_sunday = models.DateField(help_text="The Sunday when this should be announced.")
+    title = models.CharField(max_length=150)
+    message = models.TextField(help_text="Write the short message an elder can read to the congregation.")
+    priority = models.CharField(max_length=12, choices=Priority.choices, default=Priority.NORMAL)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING, db_index=True)
+    reviewer_note = models.TextField(blank=True)
+    submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="announcement_submissions")
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="reviewed_announcement_submissions",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["target_sunday", "priority", "ministry__name", "created_at"]
+
+    def __str__(self):
+        return f"{self.ministry}: {self.title}"
+
+    def clean(self):
+        if self.target_sunday and self.target_sunday.weekday() != 6:
+            raise ValidationError({"target_sunday": "Choose a Sunday."})
+
+
+class DigestAcknowledgement(models.Model):
+    digest = models.ForeignKey(SundayAnnouncementDigest, on_delete=models.CASCADE, related_name="acknowledgements")
+    elder = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="digest_acknowledgements")
+    acknowledged_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["acknowledged_at"]
+        constraints = [models.UniqueConstraint(fields=["digest", "elder"], name="unique_digest_elder_ack")]
+
+    def __str__(self):
+        return f"{self.elder} reviewed {self.digest.sunday_date}"

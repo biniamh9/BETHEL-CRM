@@ -8,8 +8,10 @@
 
 {% if user.can_manage_announcements %}
 <div class="panel portal-alert-panel sunday-digest-alert">
-  <div class="panel-body"><div><span class="eyebrow">For the elders</span><h3>This Sunday’s announcement sheet</h3><p class="muted">Review the calendar and prepare what will be shared with the congregation on {{ sunday_digest_date|date:"F j" }}.</p></div><div><span class="badge {% if sunday_digest.status == 'ready' %}ok{% else %}pending{% endif %}">{% if sunday_digest %}{{ sunday_digest.get_status_display }}{% else %}Not started{% endif %}</span><a class="btn btn-primary btn-sm" href="{% url 'events:announcements' %}">Open announcements →</a></div></div>
+  <div class="panel-body"><div><span class="eyebrow">For the elders</span><h3>This Sunday’s announcement sheet</h3><p class="muted">Review the calendar and prepare what will be shared with the congregation on {{ sunday_digest_date|date:"F j" }}.</p></div><div>{% if pending_announcement_submissions %}<span class="badge pending">{{ pending_announcement_submissions }} awaiting review</span>{% endif %}<span class="badge {% if sunday_digest.status == 'ready' %}ok{% else %}pending{% endif %}">{% if sunday_digest %}{{ sunday_digest.get_status_display }}{% else %}Not started{% endif %}</span><a class="btn btn-ghost btn-sm" href="{% url 'events:submission_list' %}?status=pending">Review ministry submissions</a><a class="btn btn-primary btn-sm" href="{% url 'events:announcements' %}">Open announcements →</a></div></div>
 </div>
+{% elif submission_changes_requested %}
+<div class="panel portal-alert-panel"><div class="panel-body"><div><span class="eyebrow">Announcement follow-up</span><h3>{{ submission_changes_requested }} submission{{ submission_changes_requested|pluralize }} need{{ submission_changes_requested|pluralize:"s," }} your update</h3><p class="muted">An elder left feedback. Update the wording and resubmit it for review.</p></div><a class="btn btn-primary btn-sm" href="{% url 'events:submission_list' %}?status=changes">Review feedback →</a></div></div>
 {% endif %}
 
 {% if pending_ministry_inquiries %}
@@ -43,6 +45,7 @@
   <div class="panel-head"><div><span class="eyebrow">Quick management</span><h2 id="manage-content-title">Manage church content</h2></div><span class="small muted">Create, review, and update published information</span></div>
   <div class="manage-content-grid">
     {% if user.can_create_events %}<a href="{% url 'events:upcoming' %}"><b>Events</b><span>Edit dates, flyers, visibility, and registrations</span><strong>Manage events →</strong></a>{% endif %}
+    {% if my_ministries or user.can_manage_announcements %}<a href="{% url 'events:submission_list' %}"><b>Sunday announcements</b><span>{% if user.can_manage_announcements %}Review ministry submissions and prepare the elder sheet{% else %}Submit a ministry update for elder review{% endif %}</span><strong>Open workflow →</strong></a>{% endif %}
     {% if my_ministries or user.is_church_admin %}<a href="{% url 'activities' %}"><b>Activities</b><span>Review records, attendance, and follow-ups</span><strong>Manage activities →</strong></a>{% endif %}
     {% if my_ministries or user.is_church_admin %}<a href="{% url 'ministries:gallery_hub' %}"><b>Photos &amp; albums</b><span>Edit captions, albums, visibility, and images</span><strong>Manage gallery →</strong></a>{% endif %}
     {% if my_ministries or user.is_church_admin %}<a href="{% url 'ministries:birthday_list' %}"><b>Birthday wall</b><span>Manage celebrations, photos, and visibility</span><strong>Manage birthdays →</strong></a>{% endif %}

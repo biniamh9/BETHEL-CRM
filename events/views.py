@@ -9,17 +9,19 @@ from django.contrib.auth.decorators import login_required
 from django.conf import settings
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
+from django.db import models
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from ministries.models import Activity, Ministry, MinistryInquiry
 
 from accounts.models import User
 from .announcements import announcement_occurrences, digest_path, email_digest, next_sunday
-from .forms import ChildEventRegistrationForm, EventForm
-from .models import Event, SundayAnnouncementDigest
+from .forms import AnnouncementSubmissionForm, ChildEventRegistrationForm, EventForm
+from .models import AnnouncementSubmission, DigestAcknowledgement, Event, SundayAnnouncementDigest
 
 
 def _ministry_filter(request):
@@ -183,6 +185,80 @@ def _require_announcement_manager(request):
         raise PermissionDenied
 
 
+def _can_use_submission_workflow(user):
+    return user.can_manage_announcements or user.editable_ministries().exists()
+
+
+@login_required
+def submission_list(request):
+    if not _can_use_submission_workflow(request.user):
+        raise PermissionDenied
+    submissions = AnnouncementSubmission.objects.select_related("ministry", "submitted_by", "reviewed_by")
+    if not request.user.can_manage_announcements:
+        submissions = submissions.filter(ministry__in=request.user.editable_ministries())
+    status = request.GET.get("status", "")
+    if status in AnnouncementSubmission.Status.values:
+        submissions = submissions.filter(status=status)
+    return render(request, "events/submission_list.html", {
+        "submissions": submissions[:100], "status_filter": status,
+        "pending_count": submissions.filter(status=AnnouncementSubmission.Status.PENDING).count(),
+        "can_submit": request.user.editable_ministries().exists(),
+    })
+
+
+@login_required
+def submission_edit(request, pk=None):
+    submission = get_object_or_404(AnnouncementSubmission.objects.select_related("ministry"), pk=pk) if pk else None
+    if submission:
+        owns_submission = submission.submitted_by_id == request.user.pk and request.user.can_edit_ministry(submission.ministry)
+        if not request.user.can_manage_announcements and not owns_submission:
+            raise PermissionDenied
+        if submission.status not in [AnnouncementSubmission.Status.PENDING, AnnouncementSubmission.Status.CHANGES]:
+            messages.warning(request, "Approved or closed submissions cannot be edited. Create a new submission if something changed.")
+            return redirect("events:submission_list")
+    elif not request.user.editable_ministries().exists():
+        raise PermissionDenied
+    form = AnnouncementSubmissionForm(request.POST or None, instance=submission, user=request.user)
+    if request.method == "POST" and form.is_valid():
+        obj = form.save(commit=False)
+        if not obj.pk:
+            obj.submitted_by = request.user
+        obj.status = AnnouncementSubmission.Status.PENDING
+        obj.reviewer_note = ""
+        obj.reviewed_by = None
+        obj.reviewed_at = None
+        obj.save()
+        messages.success(request, "Announcement submitted to the elders for review.")
+        return redirect("events:submission_list")
+    return render(request, "events/submission_form.html", {"form": form, "submission": submission})
+
+
+@login_required
+@require_POST
+def submission_review(request, pk):
+    _require_announcement_manager(request)
+    submission = get_object_or_404(AnnouncementSubmission, pk=pk)
+    decision = request.POST.get("decision")
+    statuses = {
+        "approve": AnnouncementSubmission.Status.APPROVED,
+        "changes": AnnouncementSubmission.Status.CHANGES,
+        "reject": AnnouncementSubmission.Status.REJECTED,
+    }
+    if decision not in statuses:
+        raise Http404
+    reviewer_note = request.POST.get("reviewer_note", "").strip()
+    if decision == "changes" and not reviewer_note:
+        messages.warning(request, "Add a note explaining what the ministry leader should change.")
+        return redirect("events:submission_list")
+    submission.status = statuses[decision]
+    submission.reviewer_note = reviewer_note
+    submission.reviewed_by = request.user
+    submission.reviewed_at = timezone.now()
+    submission.save(update_fields=["status", "reviewer_note", "reviewed_by", "reviewed_at", "updated_at"])
+    messages.success(request, f"Submission marked {submission.get_status_display().lower()}.")
+    return redirect("events:submission_list")
+
+
 @login_required
 def announcements(request, sunday=None):
     _require_announcement_manager(request)
@@ -195,6 +271,13 @@ def announcements(request, sunday=None):
     digest, _ = SundayAnnouncementDigest.objects.get_or_create(sunday_date=sunday_date)
     if request.method == "POST":
         action = request.POST.get("action", "save")
+        if action == "acknowledge":
+            if digest.status != SundayAnnouncementDigest.Status.READY:
+                messages.warning(request, "The sheet must be marked ready before elders acknowledge it.")
+            else:
+                DigestAcknowledgement.objects.get_or_create(digest=digest, elder=request.user)
+                messages.success(request, "Your review acknowledgement was recorded.")
+            return redirect(digest_path(digest))
         digest.church_updates = request.POST.get("church_updates", "").strip()
         update_fields = ["church_updates", "updated_at"]
         if action == "ready":
@@ -202,12 +285,14 @@ def announcements(request, sunday=None):
             digest.reviewed_by = request.user
             digest.reviewed_at = timezone.now()
             update_fields += ["status", "reviewed_by", "reviewed_at"]
+            digest.acknowledgements.all().delete()
             messages.success(request, "The announcement sheet is ready for Sunday.")
         elif action == "draft":
             digest.status = SundayAnnouncementDigest.Status.DRAFT
             digest.reviewed_by = None
             digest.reviewed_at = None
             update_fields += ["status", "reviewed_by", "reviewed_at"]
+            digest.acknowledgements.all().delete()
             messages.success(request, "The announcement sheet is back in draft.")
         elif action == "email":
             digest.save(update_fields=update_fields)
@@ -224,16 +309,43 @@ def announcements(request, sunday=None):
                     messages.warning(request, "No active elder or administrator has an email address on their account.")
             return redirect(digest_path(digest))
         else:
-            messages.success(request, "Church updates saved.")
+            if digest.status == SundayAnnouncementDigest.Status.READY:
+                digest.status = SundayAnnouncementDigest.Status.DRAFT
+                digest.reviewed_by = None
+                digest.reviewed_at = None
+                digest.acknowledgements.all().delete()
+                update_fields += ["status", "reviewed_by", "reviewed_at"]
+                messages.warning(request, "Updates were saved and the sheet returned to draft for another review.")
+            else:
+                messages.success(request, "Church updates saved.")
         digest.save(update_fields=update_fields)
         return redirect(digest_path(digest))
     history = SundayAnnouncementDigest.objects.exclude(pk=digest.pk)[:8]
+    approved_submissions = AnnouncementSubmission.objects.filter(
+        target_sunday=sunday_date, status=AnnouncementSubmission.Status.APPROVED,
+    ).select_related("ministry", "submitted_by").order_by(
+        models.Case(
+            models.When(priority=AnnouncementSubmission.Priority.URGENT, then=0),
+            models.When(priority=AnnouncementSubmission.Priority.IMPORTANT, then=1),
+            default=2,
+        ), "ministry__name", "created_at",
+    )
+    elders = User.objects.filter(is_active=True, role__in=[User.Role.ADMIN, User.Role.ELDER]).order_by("first_name", "last_name")
+    acknowledgements = {item.elder_id: item for item in digest.acknowledgements.select_related("elder")}
+    for elder in elders:
+        elder.digest_acknowledgement = acknowledgements.get(elder.pk)
     return render(request, "events/announcements.html", {
         "digest": digest,
         "occurrences": announcement_occurrences(sunday_date),
         "previous_sunday": sunday_date - timedelta(days=7),
         "next_sunday": sunday_date + timedelta(days=7),
         "history": history,
+        "approved_submissions": approved_submissions,
+        "elders": elders,
+        "has_acknowledged": request.user.pk in acknowledgements,
+        "pending_submission_count": AnnouncementSubmission.objects.filter(
+            target_sunday=sunday_date, status=AnnouncementSubmission.Status.PENDING,
+        ).count(),
     })
 
 

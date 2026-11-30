@@ -13,9 +13,21 @@
 </div>
 
 <form method="post" class="announcement-workspace">{% csrf_token %}
+  {% if pending_submission_count %}<div class="submission-review-alert no-print"><strong>{{ pending_submission_count }} ministry submission{{ pending_submission_count|pluralize }} awaiting review.</strong><a class="btn btn-primary btn-sm" href="{% url 'events:submission_list' %}?status=pending">Review submissions →</a></div>{% endif %}
   <section class="panel announcement-notes">
     <div class="panel-head"><div><span class="eyebrow">Not on the calendar</span><h2>Church updates</h2></div><span class="small muted no-print">Pastoral notes, prayer reminders, and other updates</span></div>
     <div class="panel-body"><textarea name="church_updates" rows="7" placeholder="Add the updates an elder should read to the congregation…">{{ digest.church_updates }}</textarea></div>
+  </section>
+
+  <section class="panel announcement-submissions">
+    <div class="panel-head"><div><span class="eyebrow">Approved by the elders</span><h2>Ministry submissions</h2></div><a class="small no-print" href="{% url 'events:submission_list' %}">Manage submissions →</a></div>
+    {% for item in approved_submissions %}<article class="approved-submission priority-{{ item.priority }}"><div><span class="badge">{{ item.get_priority_display }}</span><span class="eyebrow">{{ item.ministry.name }}</span></div><h3>{{ item.title }}</h3><p>{{ item.message|linebreaksbr }}</p></article>{% empty %}<div class="empty">No ministry submissions have been approved for this Sunday.</div>{% endfor %}
+  </section>
+
+  <section class="panel elder-acknowledgements no-print">
+    <div class="panel-head"><div><span class="eyebrow">Shared responsibility</span><h2>Elder acknowledgements</h2></div><span class="small muted">Each elder confirms they reviewed the final sheet</span></div>
+    <div class="ack-grid">{% for elder in elders %}<div class="ack-person {% if elder.digest_acknowledgement %}complete{% endif %}"><span aria-hidden="true">{% if elder.digest_acknowledgement %}✓{% else %}○{% endif %}</span><div><strong>{{ elder.get_full_name|default:elder.username }}</strong><small>{% if elder.digest_acknowledgement %}Reviewed {{ elder.digest_acknowledgement.acknowledged_at|date:"M j, g:i A" }}{% else %}Awaiting review{% endif %}</small></div></div>{% endfor %}</div>
+    {% if digest.status == 'ready' and not has_acknowledged %}<div class="panel-body"><button class="btn btn-primary" name="action" value="acknowledge">I have reviewed this announcement sheet</button></div>{% elif has_acknowledged %}<div class="panel-body"><span class="badge ok">Your review is recorded ✓</span></div>{% endif %}
   </section>
 
   <section class="panel announcement-events">

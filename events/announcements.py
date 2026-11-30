@@ -6,7 +6,7 @@ from django.urls import reverse
 
 from accounts.models import User
 
-from .models import Event, SundayAnnouncementDigest
+from .models import AnnouncementSubmission, Event, SundayAnnouncementDigest
 
 
 def next_sunday(day=None):
@@ -40,6 +40,14 @@ def digest_email_body(digest, occurrences, absolute_url=""):
                 lines.append(f"  {event.announcement_summary}")
     else:
         lines.append("No calendar announcements are currently selected.")
+    submissions = AnnouncementSubmission.objects.filter(
+        target_sunday=digest.sunday_date, status=AnnouncementSubmission.Status.APPROVED,
+    ).select_related("ministry")
+    if submissions:
+        lines.extend(["", "APPROVED MINISTRY SUBMISSIONS"])
+        for submission in submissions:
+            lines.append(f"• {submission.title} — {submission.ministry.name} [{submission.get_priority_display()}]")
+            lines.append(f"  {submission.message}")
     if absolute_url:
         lines.extend(["", f"Review, edit, and print: {absolute_url}"])
     return "\n".join(lines)

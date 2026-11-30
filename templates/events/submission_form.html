@@ -1,0 +1,13 @@
+{% extends "base_portal.html" %}{% load church %}
+{% block page_title %}{% if submission %}Edit announcement submission{% else %}Submit announcement{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><span class="eyebrow">Sunday announcements</span><h1>{% if submission %}Edit submission{% else %}Submit to the elders{% endif %}</h1><p class="muted">Send concise wording for a specific Sunday. Elders will review it before it enters the final announcement sheet.</p></div></div>
+<form method="post" class="form-panel">{% csrf_token %}
+  <div class="panel"><div class="panel-head"><h3>Announcement request</h3></div><div class="panel-body">
+    {{ form.non_field_errors }}
+    <div class="form-row">{% form_fields form "ministry,target_sunday" %}</div>
+    {% form_fields form "title,message,priority" %}
+  </div></div>
+  <div class="form-actions"><button class="btn btn-primary">Submit for elder review</button><a class="btn btn-ghost" href="{% url 'events:submission_list' %}">Cancel</a></div>
+</form>
+{% endblock %}

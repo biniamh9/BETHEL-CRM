@@ -9,7 +9,7 @@ from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from events.models import Event, SundayAnnouncementDigest
+from events.models import AnnouncementSubmission, DigestAcknowledgement, Event, SundayAnnouncementDigest
 from fundraising.tests import SeededTestCase
 from ministries.models import GalleryAlbum, GalleryPhoto, Ministry
 from resources.models import Resource
@@ -431,6 +431,90 @@ class EventPagesTest(SeededTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Upload a valid JPG, PNG, or WebP image")
         self.assertFalse(Event.objects.filter(title="Unsafe upload").exists())
+
+
+class AnnouncementSubmissionWorkflowTest(SeededTestCase):
+    def sunday(self):
+        today = date.today()
+        return today + timedelta(days=(6 - today.weekday()) % 7)
+
+    def test_ministry_leader_submits_and_elder_approves(self):
+        choir = Ministry.objects.get(name="Choir Ministry")
+        sunday = self.sunday()
+        self.login("kibrom")
+        response = self.client.post(reverse("events:submission_new"), {
+            "ministry": choir.pk,
+            "target_sunday": sunday.isoformat(),
+            "title": "Choir rehearsal reminder",
+            "message": "Choir members should arrive at 9:30 AM.",
+            "priority": AnnouncementSubmission.Priority.IMPORTANT,
+        })
+        self.assertRedirects(response, reverse("events:submission_list"))
+        submission = AnnouncementSubmission.objects.get(title="Choir rehearsal reminder")
+        self.assertEqual(submission.status, AnnouncementSubmission.Status.PENDING)
+        self.assertEqual(submission.submitted_by.username, "kibrom")
+
+        self.login("dawit")
+        response = self.client.post(reverse("events:submission_review", args=[submission.pk]), {
+            "decision": "approve", "reviewer_note": "Clear and ready.",
+        })
+        self.assertRedirects(response, reverse("events:submission_list"))
+        submission.refresh_from_db()
+        self.assertEqual(submission.status, AnnouncementSubmission.Status.APPROVED)
+        self.assertEqual(submission.reviewed_by.username, "dawit")
+        digest = self.client.get(reverse("events:announcements_date", args=[sunday.isoformat()]))
+        self.assertContains(digest, "Choir rehearsal reminder")
+        self.assertContains(digest, "Choir members should arrive")
+
+    def test_changes_require_a_note_and_leader_can_resubmit(self):
+        choir = Ministry.objects.get(name="Choir Ministry")
+        submission = AnnouncementSubmission.objects.create(
+            ministry=choir, target_sunday=self.sunday(), title="Choir update",
+            message="Original wording", submitted_by=choir.leaders.first(),
+        )
+        self.login("dawit")
+        self.client.post(reverse("events:submission_review", args=[submission.pk]), {"decision": "changes"})
+        submission.refresh_from_db()
+        self.assertEqual(submission.status, AnnouncementSubmission.Status.PENDING)
+        self.client.post(reverse("events:submission_review", args=[submission.pk]), {
+            "decision": "changes", "reviewer_note": "Please include the arrival time.",
+        })
+        submission.refresh_from_db()
+        self.assertEqual(submission.status, AnnouncementSubmission.Status.CHANGES)
+
+        self.login("kibrom")
+        self.client.post(reverse("events:submission_edit", args=[submission.pk]), {
+            "ministry": choir.pk, "target_sunday": self.sunday().isoformat(),
+            "title": "Choir update", "message": "Please arrive at 9:30 AM.", "priority": "normal",
+        })
+        submission.refresh_from_db()
+        self.assertEqual(submission.status, AnnouncementSubmission.Status.PENDING)
+        self.assertEqual(submission.reviewer_note, "")
+
+    def test_member_cannot_open_submission_workflow(self):
+        from accounts.models import User
+
+        User.objects.create_user("workflow-member", "workflow-member@example.org", "Bethel-Test-2026")
+        self.login("workflow-member")
+        self.assertEqual(self.client.get(reverse("events:submission_list")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("events:submission_new")).status_code, 403)
+
+    def test_ready_digest_records_each_elder_acknowledgement(self):
+        sunday = self.sunday()
+        digest = SundayAnnouncementDigest.objects.create(
+            sunday_date=sunday, status=SundayAnnouncementDigest.Status.READY,
+        )
+        self.login("dawit")
+        response = self.client.post(
+            reverse("events:announcements_date", args=[sunday.isoformat()]), {"action": "acknowledge"},
+        )
+        self.assertRedirects(response, reverse("events:announcements_date", args=[sunday.isoformat()]))
+        acknowledgement = DigestAcknowledgement.objects.get(digest=digest)
+        self.assertEqual(acknowledgement.elder.username, "dawit")
+        self.client.post(
+            reverse("events:announcements_date", args=[sunday.isoformat()]), {"action": "acknowledge"},
+        )
+        self.assertEqual(DigestAcknowledgement.objects.filter(digest=digest, elder=acknowledgement.elder).count(), 1)
 
 
 class ActivitiesPageTest(SeededTestCase):

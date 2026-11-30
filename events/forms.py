@@ -8,7 +8,8 @@ from django.utils import timezone
 
 from core.image_processing import ImageProcessingError, optimize_image_upload, validate_image_upload
 
-from .models import Event
+from .announcements import next_sunday
+from .models import AnnouncementSubmission, Event
 
 
 class ChildEventRegistrationForm(forms.Form):
@@ -152,3 +153,28 @@ class EventForm(forms.ModelForm):
             self.add_error("announcement_end", "The announcement end date must be on or after its start date.")
         self.instance.start, self.instance.end = start, end
         return data
+
+
+class AnnouncementSubmissionForm(forms.ModelForm):
+    class Meta:
+        model = AnnouncementSubmission
+        fields = ("ministry", "target_sunday", "title", "message", "priority")
+        widgets = {
+            "target_sunday": forms.DateInput(attrs={"type": "date"}),
+            "message": forms.Textarea(attrs={"rows": 5}),
+        }
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user = user
+        self.fields["ministry"].queryset = (
+            Ministry.objects.all() if user.can_manage_announcements else user.editable_ministries()
+        )
+        if not self.instance.pk:
+            self.initial.setdefault("target_sunday", next_sunday())
+
+    def clean_target_sunday(self):
+        target = self.cleaned_data["target_sunday"]
+        if target.weekday() != 6:
+            raise forms.ValidationError("Choose a Sunday.")
+        return target

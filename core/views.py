@@ -13,7 +13,7 @@ from django.urls import reverse
 
 from accounts.models import User
 from events.announcements import next_sunday
-from events.models import Event, SundayAnnouncementDigest
+from events.models import AnnouncementSubmission, Event, SundayAnnouncementDigest
 from fundraising.models import Campaign, Donation
 from ministries.models import Activity, BirthdayCelebration, GalleryAlbum, GalleryPhoto, Ministry, MinistryInquiry, StudentAchievement
 from accounts.decorators import admin_required
@@ -453,4 +453,12 @@ def portal(request):
         sunday = next_sunday()
         ctx["sunday_digest"] = SundayAnnouncementDigest.objects.filter(sunday_date=sunday).first()
         ctx["sunday_digest_date"] = sunday
+        ctx["pending_announcement_submissions"] = AnnouncementSubmission.objects.filter(
+            status=AnnouncementSubmission.Status.PENDING,
+        ).count()
+    elif user.editable_ministries().exists():
+        ctx["submission_changes_requested"] = AnnouncementSubmission.objects.filter(
+            ministry__in=user.editable_ministries(),
+            status=AnnouncementSubmission.Status.CHANGES,
+        ).count()
     return render(request, "core/portal.html", ctx)

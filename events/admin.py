@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Event, SundayAnnouncementDigest
+from .models import AnnouncementSubmission, DigestAcknowledgement, Event, SundayAnnouncementDigest
 
 
 @admin.register(Event)
@@ -14,3 +14,15 @@ class EventAdmin(admin.ModelAdmin):
 class SundayAnnouncementDigestAdmin(admin.ModelAdmin):
     list_display = ("sunday_date", "status", "reviewed_by", "emailed_at", "updated_at")
     list_filter = ("status",)
+
+
+@admin.register(AnnouncementSubmission)
+class AnnouncementSubmissionAdmin(admin.ModelAdmin):
+    list_display = ("title", "ministry", "target_sunday", "priority", "status", "submitted_by", "reviewed_by")
+    list_filter = ("status", "priority", "target_sunday", "ministry")
+    search_fields = ("title", "message", "reviewer_note")
+
+
+@admin.register(DigestAcknowledgement)
+class DigestAcknowledgementAdmin(admin.ModelAdmin):
+    list_display = ("digest", "elder", "acknowledged_at")
