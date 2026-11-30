@@ -23,6 +23,7 @@ from .forms import (
 from .models import Activity, BirthdayCelebration, BirthdayReaction, BirthdayWish, ChildProfile, GalleryAlbum, GalleryPhoto, Ministry, MinistryAnnouncement, MinistryInquiry, MinistryInquiryResponse, MinistryMemberSpotlight, Participant, PromotionRecognition, StudentAchievement
 from .forms import validate_gallery_image
 from core.image_processing import ImageProcessingError, automatic_caption, optimize_image_upload
+from .response_drafting import prepare_inquiry_response
 
 ACTIVITY_IMAGE_EXTENSIONS = {".gif", ".jpeg", ".jpg", ".png", ".webp"}
 
@@ -473,9 +474,16 @@ def inquiry_respond(request, slug, pk):
         "subject": f"Re: Your message to {ministry.name}",
         "message": f"Hello {inquiry.name.split()[0]},\n\n\n\nWith gratitude,\n{ministry.name}\nBethel Eritrean Church",
     }
-    form = MinistryInquiryResponseForm(request.POST or None, initial=initial)
+    draft_prepared = request.method == "POST" and request.POST.get("action") == "prepare_draft"
+    if draft_prepared:
+        initial = prepare_inquiry_response(request, inquiry)
+        form = MinistryInquiryResponseForm(initial=initial)
+    else:
+        form = MinistryInquiryResponseForm(request.POST or None, initial=initial)
     email_delivery_configured = not settings.EMAIL_BACKEND.endswith("console.EmailBackend")
-    if request.method == "POST" and form.is_valid():
+    if draft_prepared:
+        messages.info(request, "A suggested draft was prepared from approved ministry and event information. Review and edit it before sending.")
+    elif request.method == "POST" and form.is_valid():
         if not email_delivery_configured:
             form.add_error(None, "Portal email delivery is not configured yet. Use ‘Open in email app’ below, or ask an administrator to configure the email service.")
             return render(request, "ministries/inquiry_respond.html", {
@@ -518,6 +526,7 @@ def inquiry_respond(request, slug, pk):
         "mailto_subject": mailto_subject,
         "mailto_body": mailto_body,
         "email_delivery_configured": email_delivery_configured,
+        "draft_prepared": draft_prepared,
     })
 
 

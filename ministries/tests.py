@@ -656,6 +656,31 @@ class PublicMinistryWorkflowTests(TestCase):
             403,
         )
 
+    def test_leader_can_prepare_editable_inquiry_draft_without_sending(self):
+        leader = User.objects.create_user("draftleader", password="Valid-Test-Pass-42", role=User.Role.LEADER)
+        leader.led_ministries.add(self.ministry)
+        self.ministry.regular_activities = "Adult Bible study meets weekly."
+        self.ministry.participation = "Visitors are welcome to contact the ministry team."
+        self.ministry.save(update_fields=["regular_activities", "participation"])
+        inquiry = MinistryInquiry.objects.create(
+            ministry=self.ministry, kind="contact", name="Meri Habtom",
+            email="meri@example.com", message="When do you meet for Bible study and how can I join?",
+        )
+        self.client.force_login(leader)
+        response = self.client.post(
+            reverse("ministries:inquiry_respond", args=[self.ministry.slug, inquiry.pk]),
+            {"action": "prepare_draft"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Draft ready for review")
+        self.assertContains(response, "Adult Bible study meets weekly.")
+        self.assertContains(response, "View the church calendar")
+        self.assertContains(response, "Nothing has been sent")
+        inquiry.refresh_from_db()
+        self.assertEqual(inquiry.status, MinistryInquiry.Status.PENDING)
+        self.assertFalse(MinistryInquiryResponse.objects.filter(inquiry=inquiry).exists())
+        self.assertEqual(len(mail.outbox), 0)
+
     def test_only_opted_in_activities_are_public(self):
         from datetime import date
         from .models import Activity
