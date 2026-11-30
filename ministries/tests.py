@@ -226,7 +226,8 @@ class PublicMinistryTests(TestCase):
         response = self.client.post(reverse("ministries:member_spotlight_new", args=[self.ministry.slug]), {
             "display_name": "Sara T.", "role": "Youth volunteer",
             "short_message": "Serving together has helped my faith grow.",
-            "sort_order": "1", "is_public": "on", "image": test_jpeg("sara-portrait.jpg"),
+            "sort_order": "1", "is_public": "on", "consent_confirmed": "on",
+            "image": test_jpeg("sara-portrait.jpg"),
         })
         spotlight = MinistryMemberSpotlight.objects.get(display_name="Sara T.")
         self.assertRedirects(response, f"{self.ministry.get_absolute_url()}#member-spotlights")
@@ -247,6 +248,18 @@ class PublicMinistryTests(TestCase):
         public = self.client.get(self.ministry.get_public_url())
         self.assertNotContains(public, "Draft Member")
         self.assertEqual(self.client.get(spotlight.get_image_url()).status_code, 404)
+
+    def test_public_member_profile_requires_photo_and_message_permission(self):
+        leader = User.objects.create_user("consentlead", password="Valid-Test-Pass-42", role=User.Role.LEADER)
+        leader.led_ministries.add(self.ministry)
+        self.client.force_login(leader)
+        response = self.client.post(reverse("ministries:member_spotlight_new", args=[self.ministry.slug]), {
+            "display_name": "Permission Needed", "role": "Volunteer",
+            "short_message": "My personal ministry message.", "sort_order": "1", "is_public": "on",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Confirm permission before publishing")
+        self.assertFalse(MinistryMemberSpotlight.objects.filter(display_name="Permission Needed").exists())
 
     def test_leader_uploads_captioned_grouped_gallery_photo(self):
         leader = User.objects.create_user("gallerylead", password="Valid-Test-Pass-42", role=User.Role.LEADER)

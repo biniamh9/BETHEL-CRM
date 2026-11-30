@@ -1,0 +1,9 @@
+{% extends "base_portal.html" %}{% load church %}
+{% block page_title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="page-head c-{{ ministry.color }}"><div><a class="back" href="{{ cancel_url }}">← {{ ministry.name }}</a><span class="eyebrow" style="color:var(--c)">Member portrait &amp; message</span><h1>{{ title }}</h1><p class="muted">Introduce this member with an approved portrait and a short personal message about their faith, service, or ministry experience.</p></div></div>
+<div class="member-profile-editor">
+  <aside class="panel member-profile-preview"><div class="panel-head"><h3>Portrait preview</h3></div><div class="panel-body">{% if spotlight and spotlight.image_blob %}<img src="{{ spotlight.get_image_url }}" alt="Current portrait of {{ spotlight.display_name }}">{% else %}<div class="member-photo-placeholder"><span>{% if spotlight %}{{ spotlight.display_name|first }}{% else %}✦{% endif %}</span></div>{% endif %}<p class="small muted">Uploaded JPG, PNG, and WebP images are automatically optimized below 1 MB.</p></div></aside>
+  <form method="post" enctype="multipart/form-data" class="form-panel">{% csrf_token %}<div class="panel"><div class="panel-body">{% form_fields form %}</div></div><div class="form-actions"><button class="btn btn-primary">Save member profile</button><a class="btn btn-ghost" href="{{ cancel_url }}">Cancel</a></div></form>
+</div>
+{% endblock %}

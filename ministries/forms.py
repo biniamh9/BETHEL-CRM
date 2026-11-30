@@ -82,11 +82,22 @@ class MinistryMemberSpotlightForm(forms.ModelForm):
         widget=forms.ClearableFileInput(attrs={"accept": "image/jpeg,image/png,image/webp", "data-optimize-image": "1"}),
     )
     remove_image = forms.BooleanField(required=False, label="Remove the current photo and use the placeholder")
+    consent_confirmed = forms.BooleanField(
+        required=False,
+        label="The member (or parent/guardian for a child) approved this photo and message",
+        help_text="Required before publishing the profile on the public ministry page.",
+    )
 
     class Meta:
         model = MinistryMemberSpotlight
         fields = ("display_name", "role", "short_message", "is_public", "sort_order")
         widgets = {"short_message": forms.Textarea(attrs={"rows": 4, "maxlength": 500})}
+
+    def clean(self):
+        data = super().clean()
+        if data.get("is_public") and not data.get("consent_confirmed"):
+            self.add_error("consent_confirmed", "Confirm permission before publishing this member profile.")
+        return data
 
     def clean_image(self):
         upload = self.cleaned_data.get("image")

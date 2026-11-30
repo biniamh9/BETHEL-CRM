@@ -56,7 +56,7 @@ def public_ministry_detail(request, slug):
         "gallery_albums": gallery_albums,
         "feature_photo": feature_photo,
         "has_gallery_content": bool(gallery_albums) or feature_photo is not None,
-        "member_spotlights": ministry.member_spotlights.filter(is_public=True)[:6],
+        "member_spotlights": ministry.member_spotlights.filter(is_public=True),
     })
 
 
@@ -570,7 +570,10 @@ def child_export(request, slug):
 def member_spotlight_edit(request, slug, pk=None):
     ministry = _get_ministry(request, slug, edit=True)
     spotlight = get_object_or_404(MinistryMemberSpotlight, pk=pk, ministry=ministry) if pk else None
-    form = MinistryMemberSpotlightForm(request.POST or None, request.FILES or None, instance=spotlight)
+    form = MinistryMemberSpotlightForm(
+        request.POST or None, request.FILES or None, instance=spotlight,
+        initial={"consent_confirmed": bool(spotlight and spotlight.is_public)},
+    )
     if request.method == "POST" and form.is_valid():
         obj = form.save(commit=False)
         obj.ministry = ministry
@@ -579,7 +582,7 @@ def member_spotlight_edit(request, slug, pk=None):
         obj.save()
         messages.success(request, f"Saved public member profile for {obj.display_name}.")
         return redirect(f"{ministry.get_absolute_url()}#member-spotlights")
-    return render(request, "ministries/form.html", {
+    return render(request, "ministries/member_profile_form.html", {
         "form": form, "ministry": ministry, "spotlight": spotlight,
         "title": f"Edit {spotlight.display_name}" if spotlight else "Add public member profile",
         "cancel_url": f"{ministry.get_absolute_url()}#member-spotlights",
