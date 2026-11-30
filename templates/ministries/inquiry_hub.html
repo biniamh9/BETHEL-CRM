@@ -1,0 +1,18 @@
+{% extends "base_portal.html" %}
+{% block page_title %}Inquiry inbox{% endblock %}
+{% block content %}
+<div class="page-head"><div><span class="eyebrow">Ministry communication</span><h1>Inquiry inbox</h1><p class="muted">Messages from people who want to connect, join a ministry, or learn more.</p></div></div>
+<form method="get" class="filters inquiry-hub-filters">
+  <label><span>Ministry</span><select name="ministry" onchange="this.form.submit()"><option value="">All ministries</option>{% for ministry in ministries %}<option value="{{ ministry.slug }}" {% if current_ministry == ministry.slug %}selected{% endif %}>{{ ministry.name }}</option>{% endfor %}</select></label>
+  <label><span>Status</span><select name="status" onchange="this.form.submit()"><option value="">All statuses</option>{% for value,label in statuses %}<option value="{{ value }}" {% if current_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  {% if current_ministry or current_status %}<a class="btn btn-ghost btn-sm" href="{% url 'ministries:inquiry_hub' %}">Clear filters</a>{% endif %}
+</form>
+<section class="inquiry-inbox">
+{% for inquiry in inquiries %}
+  <article class="inquiry-card">
+    <div><span class="badge {{ inquiry.status }}">{{ inquiry.get_status_display }}</span><span class="eyebrow">{{ inquiry.ministry.name }} · {{ inquiry.get_kind_display }} · {{ inquiry.created_at|date:"M j, Y · g:i A" }}</span><h2>{{ inquiry.name }}</h2>{% if inquiry.area_interest %}<p class="inquiry-interest">Interested in {{ inquiry.area_interest }}</p>{% endif %}<p>{{ inquiry.message|truncatewords:42 }}</p></div>
+    <div class="inquiry-card-contact"><a href="mailto:{{ inquiry.email }}">{{ inquiry.email }}</a>{% if inquiry.phone %}<a href="tel:{{ inquiry.phone }}">Call {{ inquiry.phone }}</a>{% endif %}<small>{{ inquiry.response_count }} response{{ inquiry.response_count|pluralize }} sent</small><a class="btn btn-primary btn-sm" href="{% url 'ministries:inquiry_respond' inquiry.ministry.slug inquiry.pk %}">{% if inquiry.response_count %}Open conversation{% else %}View &amp; respond{% endif %}</a></div>
+  </article>
+{% empty %}<div class="empty panel">No inquiries match these filters.</div>{% endfor %}
+</section>
+{% endblock %}

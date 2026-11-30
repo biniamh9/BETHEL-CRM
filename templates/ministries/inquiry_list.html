@@ -1,0 +1,17 @@
+{% extends "base_portal.html" %}
+{% block page_title %}{{ ministry.name }} inquiries{% endblock %}
+{% block content %}
+<div class="page-head"><div><a class="back" href="{{ ministry.get_absolute_url }}">← {{ ministry.name }}</a><span class="eyebrow">Ministry communication</span><h1>Inquiry inbox</h1><p class="muted">Review messages, respond by email, and keep a private follow-up history.</p></div></div>
+<nav class="filter-pills inquiry-filters" aria-label="Filter inquiries">
+  <a href="{% url 'ministries:inquiry_list' ministry.slug %}" class="{% if not current_status %}on{% endif %}">All</a>
+  {% for value,label in statuses %}<a href="?status={{ value }}" class="{% if current_status == value %}on{% endif %}">{{ label }}</a>{% endfor %}
+</nav>
+<section class="inquiry-inbox">
+{% for inquiry in inquiries %}
+  <article class="inquiry-card">
+    <div><span class="badge {{ inquiry.status }}">{{ inquiry.get_status_display }}</span><span class="eyebrow">{{ inquiry.get_kind_display }} · {{ inquiry.created_at|date:"M j, Y · g:i A" }}</span><h2>{{ inquiry.name }}</h2>{% if inquiry.area_interest %}<p class="inquiry-interest">Interested in {{ inquiry.area_interest }}</p>{% endif %}<p>{{ inquiry.message|truncatewords:42 }}</p></div>
+    <div class="inquiry-card-contact"><a href="mailto:{{ inquiry.email }}">{{ inquiry.email }}</a>{% if inquiry.phone %}<a href="tel:{{ inquiry.phone }}">Call {{ inquiry.phone }}</a>{% endif %}<small>{{ inquiry.response_count }} response{{ inquiry.response_count|pluralize }} sent</small><a class="btn btn-primary btn-sm" href="{% url 'ministries:inquiry_respond' ministry.slug inquiry.pk %}">{% if inquiry.response_count %}Open conversation{% else %}View &amp; respond{% endif %}</a></div>
+  </article>
+{% empty %}<div class="empty panel">No inquiries match this filter.</div>{% endfor %}
+</section>
+{% endblock %}

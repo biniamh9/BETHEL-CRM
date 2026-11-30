@@ -7,6 +7,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.mail import EmailMessage
 from django.db.models import Count, Prefetch, Q, Sum
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -17,9 +18,9 @@ from django.views.decorators.http import require_POST
 from .forms import (
     ActivityForm, GalleryAlbumForm, GalleryPhotoForm, GalleryPhotoMetadataForm, MinistryContactForm, MinistryJoinForm,
     BirthdayCelebrationForm, BirthdayWishForm, MinistryMemberSpotlightForm, MinistryProfileForm, ParticipantForm, PortalGalleryPhotoForm,
-    ChildProfileForm, PromotionRecognitionForm, StudentAchievementForm,
+    ChildProfileForm, MinistryInquiryResponseForm, PromotionRecognitionForm, StudentAchievementForm,
 )
-from .models import Activity, BirthdayCelebration, BirthdayReaction, BirthdayWish, ChildProfile, GalleryAlbum, GalleryPhoto, Ministry, MinistryAnnouncement, MinistryInquiry, MinistryMemberSpotlight, Participant, PromotionRecognition, StudentAchievement
+from .models import Activity, BirthdayCelebration, BirthdayReaction, BirthdayWish, ChildProfile, GalleryAlbum, GalleryPhoto, Ministry, MinistryAnnouncement, MinistryInquiry, MinistryInquiryResponse, MinistryMemberSpotlight, Participant, PromotionRecognition, StudentAchievement
 from .forms import validate_gallery_image
 from core.image_processing import ImageProcessingError, automatic_caption, optimize_image_upload
 
@@ -411,7 +412,113 @@ def inquiry_status(request, slug, pk):
             inquiry.status = status
             inquiry.save(update_fields=["status", "updated_at"])
             messages.success(request, "Inquiry status updated.")
+    if request.POST.get("return_to") == "inquiry":
+        return redirect("ministries:inquiry_respond", slug=ministry.slug, pk=inquiry.pk)
     return redirect("ministries:detail", slug=ministry.slug)
+
+
+@login_required
+def inquiry_hub(request):
+    ministries = request.user.editable_ministries()
+    if not ministries.exists():
+        raise PermissionDenied
+    status = request.GET.get("status", "")
+    ministry_slug = request.GET.get("ministry", "")
+    inquiries = MinistryInquiry.objects.filter(ministry__in=ministries).select_related("ministry").annotate(
+        response_count=Count("responses"),
+    )
+    valid_statuses = {choice for choice, _ in MinistryInquiry.Status.choices}
+    if status in valid_statuses:
+        inquiries = inquiries.filter(status=status)
+    else:
+        status = ""
+    if ministry_slug and ministries.filter(slug=ministry_slug).exists():
+        inquiries = inquiries.filter(ministry__slug=ministry_slug)
+    else:
+        ministry_slug = ""
+    return render(request, "ministries/inquiry_hub.html", {
+        "ministries": ministries,
+        "inquiries": inquiries,
+        "current_status": status,
+        "current_ministry": ministry_slug,
+        "statuses": MinistryInquiry.Status.choices,
+    })
+
+
+@login_required
+def inquiry_list(request, slug):
+    ministry = _get_ministry(request, slug, edit=True)
+    status = request.GET.get("status", "")
+    inquiries = ministry.inquiries.annotate(response_count=Count("responses"))
+    valid_statuses = {choice for choice, _ in MinistryInquiry.Status.choices}
+    if status in valid_statuses:
+        inquiries = inquiries.filter(status=status)
+    else:
+        status = ""
+    return render(request, "ministries/inquiry_list.html", {
+        "ministry": ministry,
+        "inquiries": inquiries,
+        "current_status": status,
+        "statuses": MinistryInquiry.Status.choices,
+    })
+
+
+@login_required
+def inquiry_respond(request, slug, pk):
+    ministry = _get_ministry(request, slug, edit=True)
+    inquiry = get_object_or_404(
+        MinistryInquiry.objects.prefetch_related("responses__sent_by"), pk=pk, ministry=ministry,
+    )
+    initial = {
+        "subject": f"Re: Your message to {ministry.name}",
+        "message": f"Hello {inquiry.name.split()[0]},\n\n\n\nWith gratitude,\n{ministry.name}\nBethel Eritrean Church",
+    }
+    form = MinistryInquiryResponseForm(request.POST or None, initial=initial)
+    email_delivery_configured = not settings.EMAIL_BACKEND.endswith("console.EmailBackend")
+    if request.method == "POST" and form.is_valid():
+        if not email_delivery_configured:
+            form.add_error(None, "Portal email delivery is not configured yet. Use ‘Open in email app’ below, or ask an administrator to configure the email service.")
+            return render(request, "ministries/inquiry_respond.html", {
+                "ministry": ministry, "inquiry": inquiry, "form": form,
+                "mailto_subject": form.cleaned_data["subject"], "mailto_body": form.cleaned_data["message"],
+                "email_delivery_configured": False,
+            })
+        sender = request.user.get_full_name() or request.user.username
+        email = EmailMessage(
+            subject=form.cleaned_data["subject"],
+            body=form.cleaned_data["message"],
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            to=[inquiry.email],
+            reply_to=[request.user.email] if request.user.email else None,
+            headers={"X-Bethel-Ministry": ministry.slug, "X-Bethel-Responder": sender},
+        )
+        try:
+            delivered = email.send(fail_silently=False)
+        except Exception:
+            delivered = 0
+        if delivered:
+            MinistryInquiryResponse.objects.create(
+                inquiry=inquiry,
+                subject=form.cleaned_data["subject"],
+                message=form.cleaned_data["message"],
+                sent_to=inquiry.email,
+                sent_by=request.user,
+            )
+            inquiry.status = MinistryInquiry.Status.CONTACTED
+            inquiry.save(update_fields=["status", "updated_at"])
+            messages.success(request, f"Response emailed to {inquiry.name} and saved in the inquiry history.")
+            return redirect("ministries:inquiry_respond", slug=ministry.slug, pk=inquiry.pk)
+        form.add_error(None, "The email could not be delivered. Your response was not marked as sent. Use ‘Open in email app’ below or ask an administrator to check the email settings.")
+    mailto_subject = initial["subject"] if not form.is_bound else form.data.get("subject", initial["subject"])
+    mailto_body = initial["message"] if not form.is_bound else form.data.get("message", initial["message"])
+    return render(request, "ministries/inquiry_respond.html", {
+        "ministry": ministry,
+        "inquiry": inquiry,
+        "form": form,
+        "mailto_subject": mailto_subject,
+        "mailto_body": mailto_body,
+        "email_delivery_configured": email_delivery_configured,
+    })
 
 
 @login_required

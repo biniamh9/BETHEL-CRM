@@ -366,6 +366,15 @@ class MinistryJoinForm(MinistryContactForm):
         labels = {"area_interest": "Area of interest", "message": "Additional message"}
 
 
+class MinistryInquiryResponseForm(forms.Form):
+    subject = forms.CharField(max_length=200)
+    message = forms.CharField(
+        label="Your response",
+        max_length=5000,
+        widget=forms.Textarea(attrs={"rows": 10, "placeholder": "Write a warm, helpful response…"}),
+    )
+
+
 class MinistryProfileForm(forms.ModelForm):
     class Meta:
         model = Ministry

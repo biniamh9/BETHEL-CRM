@@ -110,6 +110,24 @@ class MinistryInquiry(models.Model):
         return f"{self.get_kind_display()}: {self.name} — {self.ministry}"
 
 
+class MinistryInquiryResponse(models.Model):
+    inquiry = models.ForeignKey(MinistryInquiry, on_delete=models.CASCADE, related_name="responses")
+    subject = models.CharField(max_length=200)
+    message = models.TextField()
+    sent_to = models.EmailField()
+    sent_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL,
+        related_name="ministry_inquiry_responses",
+    )
+    sent_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["sent_at"]
+
+    def __str__(self):
+        return f"Response to {self.inquiry.name} on {self.sent_at:%Y-%m-%d}"
+
+
 class Participant(models.Model):
     """Someone a ministry serves or works with: a choir singer, a youth, a family."""
 

@@ -1,14 +1,15 @@
 from io import BytesIO
 from datetime import date, timedelta
 
+from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from accounts.models import MinistryAccessRequest, User
 from resources.models import Resource
 
-from .models import Activity, BirthdayCelebration, BirthdayReaction, BirthdayWish, ChildProfile, GalleryAlbum, GalleryPhoto, Ministry, MinistryAnnouncement, MinistryInquiry, MinistryMemberSpotlight, PromotionRecognition, StudentAchievement
+from .models import Activity, BirthdayCelebration, BirthdayReaction, BirthdayWish, ChildProfile, GalleryAlbum, GalleryPhoto, Ministry, MinistryAnnouncement, MinistryInquiry, MinistryInquiryResponse, MinistryMemberSpotlight, PromotionRecognition, StudentAchievement
 
 
 def test_jpeg(name="IMG_1234.jpg", size=(3000, 2200)):
@@ -600,6 +601,60 @@ class PublicMinistryWorkflowTests(TestCase):
         )
         inquiry.refresh_from_db()
         self.assertEqual(inquiry.status, "contacted")
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        DEFAULT_FROM_EMAIL="Bethel <hello@bethel.test>",
+    )
+    def test_ministry_leader_can_email_inquiry_and_response_is_recorded(self):
+        leader = User.objects.create_user(
+            "replyleader", password="Valid-Test-Pass-42", role=User.Role.LEADER,
+            email="leader@example.com", first_name="Ministry", last_name="Leader",
+        )
+        leader.led_ministries.add(self.ministry)
+        inquiry = MinistryInquiry.objects.create(
+            ministry=self.ministry, kind="contact", name="Bible Student",
+            email="student@example.com", phone="404-555-0101",
+            message="Please tell me how to join Bible study.",
+        )
+        self.client.force_login(leader)
+        hub = self.client.get(reverse("ministries:inquiry_hub"))
+        self.assertContains(hub, "Bible Student")
+        self.assertContains(hub, "Youth &amp; Kids Ministry")
+        inbox = self.client.get(reverse("ministries:inquiry_list", args=[self.ministry.slug]))
+        self.assertContains(inbox, "Bible Student")
+        response = self.client.post(
+            reverse("ministries:inquiry_respond", args=[self.ministry.slug, inquiry.pk]),
+            {"subject": "Bible study information", "message": "We would be glad to welcome you this Wednesday."},
+        )
+        self.assertRedirects(
+            response, reverse("ministries:inquiry_respond", args=[self.ministry.slug, inquiry.pk])
+        )
+        inquiry.refresh_from_db()
+        self.assertEqual(inquiry.status, MinistryInquiry.Status.CONTACTED)
+        saved = MinistryInquiryResponse.objects.get(inquiry=inquiry)
+        self.assertEqual(saved.sent_by, leader)
+        self.assertEqual(saved.sent_to, "student@example.com")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["student@example.com"])
+        self.assertEqual(mail.outbox[0].reply_to, ["leader@example.com"])
+
+    def test_inquiry_inbox_is_limited_to_authorized_ministry_leaders(self):
+        leader = User.objects.create_user("scopedleader", password="Valid-Test-Pass-42", role=User.Role.LEADER)
+        other = Ministry.objects.create(name="Other Ministry")
+        leader.led_ministries.add(other)
+        inquiry = MinistryInquiry.objects.create(
+            ministry=self.ministry, kind="contact", name="Private Visitor",
+            email="private@example.com", message="Private inquiry",
+        )
+        self.client.force_login(leader)
+        self.assertEqual(
+            self.client.get(reverse("ministries:inquiry_list", args=[self.ministry.slug])).status_code, 403
+        )
+        self.assertEqual(
+            self.client.get(reverse("ministries:inquiry_respond", args=[self.ministry.slug, inquiry.pk])).status_code,
+            403,
+        )
 
     def test_only_opted_in_activities_are_public(self):
         from datetime import date

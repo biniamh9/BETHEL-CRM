@@ -20,9 +20,9 @@
 
 {% if pending_inquiries %}
 <section class="panel" style="margin-bottom:24px">
-  <div class="panel-head"><div><span class="eyebrow">Needs follow-up</span><h2>New ministry inquiries</h2></div></div>
-  <div class="table-wrap"><table><thead><tr><th>Received</th><th>Type</th><th>Name</th><th>Contact</th><th>Message</th></tr></thead><tbody>
-    {% for inquiry in pending_inquiries %}<tr><td>{{ inquiry.created_at|date:"M j, Y" }}</td><td>{{ inquiry.get_kind_display }}{% if inquiry.area_interest %}<br><span class="small muted">{{ inquiry.area_interest }}</span>{% endif %}</td><td>{{ inquiry.name }}</td><td><a href="mailto:{{ inquiry.email }}">{{ inquiry.email }}</a>{% if inquiry.phone %}<br>{{ inquiry.phone }}{% endif %}</td><td>{{ inquiry.message|truncatewords:24 }}<form method="post" action="{% url 'ministries:inquiry_status' ministry.slug inquiry.pk %}" style="margin-top:8px">{% csrf_token %}<button class="btn btn-ghost btn-sm" name="status" value="contacted">Mark contacted</button><button class="btn btn-ghost btn-sm" name="status" value="declined">Decline</button></form></td></tr>{% endfor %}
+  <div class="panel-head"><div><span class="eyebrow">Needs follow-up</span><h2>New ministry inquiries</h2></div><a class="btn btn-ghost btn-sm" href="{% url 'ministries:inquiry_list' ministry.slug %}">Open inquiry inbox</a></div>
+  <div class="table-wrap"><table><thead><tr><th>Received</th><th>Type</th><th>Name</th><th>Contact</th><th>Message</th><th></th></tr></thead><tbody>
+    {% for inquiry in pending_inquiries %}<tr><td>{{ inquiry.created_at|date:"M j, Y" }}</td><td>{{ inquiry.get_kind_display }}{% if inquiry.area_interest %}<br><span class="small muted">{{ inquiry.area_interest }}</span>{% endif %}</td><td>{{ inquiry.name }}</td><td><a href="mailto:{{ inquiry.email }}">{{ inquiry.email }}</a>{% if inquiry.phone %}<br><a href="tel:{{ inquiry.phone }}">{{ inquiry.phone }}</a>{% endif %}</td><td>{{ inquiry.message|truncatewords:24 }}</td><td><a class="btn btn-primary btn-sm" href="{% url 'ministries:inquiry_respond' ministry.slug inquiry.pk %}">View &amp; respond</a></td></tr>{% endfor %}
   </tbody></table></div>
 </section>
 {% endif %}

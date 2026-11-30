@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Activity, Ministry, MinistryAnnouncement, MinistryInquiry, Participant, StudentAchievement
+from .models import Activity, Ministry, MinistryAnnouncement, MinistryInquiry, MinistryInquiryResponse, Participant, StudentAchievement
 
 
 @admin.register(Ministry)
@@ -37,6 +37,13 @@ class MinistryInquiryAdmin(admin.ModelAdmin):
     list_display = ("name", "ministry", "kind", "status", "created_at")
     list_filter = ("kind", "status", "ministry")
     search_fields = ("name", "email", "message")
+
+
+@admin.register(MinistryInquiryResponse)
+class MinistryInquiryResponseAdmin(admin.ModelAdmin):
+    list_display = ("inquiry", "sent_to", "sent_by", "sent_at")
+    search_fields = ("inquiry__name", "sent_to", "subject", "message")
+    readonly_fields = ("sent_at",)
 
 
 @admin.register(StudentAchievement)

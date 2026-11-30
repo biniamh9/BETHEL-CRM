@@ -6,6 +6,7 @@ app_name = "ministries"
 
 urlpatterns = [
     path("", views.ministry_list, name="list"),
+    path("inquiries/", views.inquiry_hub, name="inquiry_hub"),
     path("birthdays/", views.birthday_list, name="birthday_list"),
     path("birthdays/<int:pk>/", views.birthday_detail, name="birthday_detail"),
     path("birthdays/<int:pk>/image/", views.birthday_image, name="birthday_image"),
@@ -41,6 +42,8 @@ urlpatterns = [
     path("<slug:slug>/members/<int:pk>/edit/", views.member_spotlight_edit, name="member_spotlight_edit"),
     path("<slug:slug>/members/<int:pk>/delete/", views.member_spotlight_delete, name="member_spotlight_delete"),
     path("<slug:slug>/inquiries/<int:pk>/status/", views.inquiry_status, name="inquiry_status"),
+    path("<slug:slug>/inquiries/", views.inquiry_list, name="inquiry_list"),
+    path("<slug:slug>/inquiries/<int:pk>/respond/", views.inquiry_respond, name="inquiry_respond"),
     path("<slug:slug>/", views.ministry_detail, name="detail"),
     path("<slug:slug>/activities/new/", views.activity_edit, name="activity_new"),
     path("<slug:slug>/activities/<int:pk>/", views.activity_edit, name="activity_edit"),
