@@ -910,3 +910,78 @@ html{scroll-behavior:smooth}body{background:var(--surface)}
 
 /* Elder weekly meeting workspace */
 .elder-meeting-overview{overflow:hidden;margin-bottom:20px;background:#111b31;color:#fff;border-radius:12px;box-shadow:0 22px 60px rgba(15,25,45,.16)}.meeting-overview-head{display:grid;grid-template-columns:1fr auto;gap:32px;align-items:end;padding:30px 34px 24px}.meeting-overview-head h2{margin:.2em 0;font:700 clamp(2rem,3vw,3.2rem)/1 Georgia,serif;color:#fff}.meeting-overview-head p{margin:0;color:rgba(255,255,255,.66)}.deadline-status{display:grid;min-width:245px;padding:15px 18px;background:rgba(255,255,255,.08);border-left:3px solid #d4a32a}.deadline-status.late{border-left-color:#e15b5d}.deadline-status span{color:rgba(255,255,255,.58);font-size:.7rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase}.deadline-status strong{margin-top:5px}.meeting-kpis{display:grid;grid-template-columns:repeat(4,1fr);border-block:1px solid rgba(255,255,255,.13)}.meeting-kpis>*{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 24px;color:#fff;border-right:1px solid rgba(255,255,255,.13)}.meeting-kpis>*:last-child{border:0}.meeting-kpis span{color:rgba(255,255,255,.66);font-size:.76rem;font-weight:700}.meeting-kpis strong{font:700 2rem Georgia,serif;color:#efcb72}.meeting-tools{display:flex;align-items:end;gap:10px;padding:20px 34px}.meeting-tools label{display:grid;gap:6px;margin-right:auto}.meeting-tools label span{color:rgba(255,255,255,.7);font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.08em}.meeting-tools input{min-width:245px;padding:9px 11px;border:1px solid rgba(255,255,255,.2);border-radius:5px;background:#fff;color:#111b31}.meeting-tools button:disabled{opacity:.45;cursor:not-allowed}.readiness-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}.readiness-grid article{padding:20px 22px;border-top:1px solid var(--line);border-right:1px solid var(--line)}.readiness-grid article>div{display:flex;align-items:center;gap:8px}.readiness-grid h3{margin:.7em 0 .25em;font-size:1rem}.readiness-grid p{margin:0;color:var(--muted);font-size:.77rem}.readiness-grid .missing{background:#fff9ef}.status-dot{width:9px;height:9px;border-radius:50%;background:#b4bac4}.status-dot.status-approved{background:#3f9660}.status-dot.status-pending{background:#d4a32a}.status-dot.status-changes{background:#d36a38}.status-dot.status-rejected{background:#9aa0aa}.badge.late{background:#fbe3df;color:#9d2d2f}.approved-submission-meta{display:flex;align-items:center;justify-content:space-between;gap:16px}.announcement-order{display:flex;align-items:center;gap:6px}.announcement-order button{display:grid;width:30px;height:30px;place-items:center;border:1px solid var(--line);border-radius:4px;background:#fff;color:var(--navy);cursor:pointer}.announcement-order button:hover{background:var(--navy);color:#fff}.announcement-order span{min-width:22px;text-align:center;font-weight:800}@media(max-width:900px){.meeting-kpis{grid-template-columns:repeat(2,1fr)}.meeting-kpis>*:nth-child(2){border-right:0}.readiness-grid{grid-template-columns:repeat(2,1fr)}}@media(max-width:650px){.meeting-overview-head{grid-template-columns:1fr;padding:24px}.deadline-status{min-width:0}.meeting-kpis{grid-template-columns:1fr}.meeting-kpis>*{border-right:0;border-bottom:1px solid rgba(255,255,255,.13)}.meeting-tools{display:grid;padding:20px 24px}.meeting-tools label,.meeting-tools input,.meeting-tools .btn{width:100%;min-width:0}.readiness-grid{grid-template-columns:1fr}.approved-submission-meta{align-items:flex-start}}
+
+/* Phone-first usability pass */
+@media (max-width: 760px) {
+  html { scroll-padding-top: 84px; }
+  body { overflow-wrap: anywhere; }
+  .wrap { width: min(100% - 28px, 1160px); }
+  input[type=text], input[type=email], input[type=password], input[type=number],
+  input[type=date], input[type=time], input[type=month], input[type=search],
+  input[type=tel], input[type=url], input[type=file], input:not([type]),
+  select, textarea { min-height: 48px; font-size: 16px; }
+  textarea { min-height: 132px; }
+  input[type=checkbox], input[type=radio] { width: 20px; height: 20px; flex: 0 0 20px; }
+  .btn, .nav-mobile > summary, .nav-mobile-menu > a,
+  .nav-mobile-group > summary, .nav-mobile-group a { min-height: 46px; }
+  .btn-sm { min-height: 44px; padding: .72em 1em; }
+  .hero-actions, .form-actions, .record-actions { align-items: stretch; display: grid; grid-template-columns: 1fr; }
+  .hero-actions .btn, .form-actions .btn, .record-actions .btn,
+  .record-actions form, .record-actions form .btn { width: 100%; }
+  .site-head .wrap { gap: 8px; }
+  .brand, .brand div { min-width: 0; }
+  .brand b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nav-mobile-menu { overscroll-behavior: contain; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .public-page-hero h1, .ministry-detail-hero h1, .public-event-hero h1 { overflow-wrap: normal; hyphens: none; text-wrap: balance; }
+  .public-ministry-card { min-height: 310px; }
+  .public-event-day-list .event-row > .btn { width: 100%; }
+  .info-card, .resource-public-card { padding: 24px 20px; }
+  .ministry-member-card > img, .ministry-member-card > .member-photo-placeholder { height: auto; min-height: 300px; aspect-ratio: 4 / 5; }
+  .ministry-member-card > div:last-child { padding: 22px 20px; }
+  .member-profile-preview img, .member-profile-preview .member-photo-placeholder { height: auto; min-height: 280px; aspect-ratio: 4 / 5; }
+  .main { padding: 14px 14px max(42px, env(safe-area-inset-bottom)); }
+  .menu-btn { position: sticky; z-index: 30; top: 10px; margin-bottom: 18px; background: #fff; box-shadow: 0 6px 20px rgba(15, 25, 45, .12); }
+  .side { width: min(88vw, 330px); padding: max(18px, env(safe-area-inset-top)) 14px max(24px, env(safe-area-inset-bottom)); }
+  .side a, .side summary { min-height: 46px; }
+  .side-user { padding-bottom: 18px; }
+  .portal-menu-open { overflow: hidden; }
+  .page-head { align-items: stretch; flex-direction: column; margin-bottom: 18px; }
+  .page-head h1 { font-size: clamp(1.75rem, 9vw, 2.3rem); }
+  .page-head .actions { display: grid; grid-template-columns: 1fr; width: 100%; }
+  .page-head .actions .btn, .page-head > .btn { width: 100%; }
+  .panel { margin-bottom: 16px; border-radius: 12px; }
+  .panel-head, .panel-body { padding-inline: 16px; }
+  .panel-head { align-items: stretch; flex-direction: column; }
+  .kpis { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .kpi { padding: 14px; }
+  .kpi b { font-size: 1.55rem; }
+  .filters { align-items: stretch; flex-direction: column; padding: 14px 16px; }
+  .filters input, .filters select, .filters .btn { width: 100%; min-width: 0; max-width: none; }
+  .table-wrap { margin-inline: -1px; -webkit-overflow-scrolling: touch; }
+  table { min-width: 680px; }
+  th, td { padding: 11px 12px; }
+  .portal-photo-list article { align-items: start; }
+  .portal-spotlight-list article { gap: 12px; padding: 14px; }
+  .calendar-jump-panel { gap: 12px; padding: 16px; }
+  .calendar-jump-panel form { grid-template-columns: 1fr; width: 100%; }
+  .calendar-jump-panel label { grid-column: 1; }
+  .calendar-jump-panel .btn { width: 100%; }
+  .cal { overflow-x: auto; overscroll-behavior-inline: contain; -webkit-overflow-scrolling: touch; }
+  .cal-head, .cal-week { min-width: 760px; }
+  .cal-day { min-height: 104px; }
+  .submission-actions { padding: 0 16px 18px; }
+  .submission-actions > form { padding: 14px; }
+  .approved-submission-meta, .ack-person { align-items: flex-start; flex-direction: column; }
+  .announcement-order { width: 100%; justify-content: flex-start; }
+  .announcement-order button { width: 44px; height: 44px; }
+  .birthday-card-photo, .birthday-photo-placeholder { min-height: 340px; }
+  .birthday-feature-photo, .birthday-feature .birthday-photo-placeholder,
+  .public-birthday-photo, .public-birthday-photo .birthday-photo-placeholder { min-height: 420px; }
+}
+@media (max-width: 390px) {
+  .brand b { max-width: 205px; font-size: .96rem; }
+  .kpis { grid-template-columns: 1fr; }
+  .public-page-hero h1 { font-size: clamp(3rem, 16vw, 4.1rem); }
+  .public-ministry-card { grid-template-columns: 32px 1fr; padding: 24px 18px; }
+  .event-banner-card { padding: 22px 18px; }
+}

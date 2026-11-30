@@ -87,8 +87,12 @@
   const setOpen = open => {
     side.classList.toggle('open', open);
     trigger.setAttribute('aria-expanded', String(open));
+    document.body.classList.toggle('portal-menu-open', open);
   };
   trigger.addEventListener('click', () => setOpen(!side.classList.contains('open')));
+  side.addEventListener('click', event => {
+    if (event.target.closest('a') && window.matchMedia('(max-width: 900px)').matches) setOpen(false);
+  });
   document.addEventListener('click', event => {
     if (side.classList.contains('open') && !side.contains(event.target) && !trigger.contains(event.target)) setOpen(false);
   });
