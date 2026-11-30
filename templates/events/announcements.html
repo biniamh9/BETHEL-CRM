@@ -13,7 +13,30 @@
 </div>
 
 <form method="post" class="announcement-workspace">{% csrf_token %}
+  <section class="elder-meeting-overview no-print" aria-labelledby="meeting-overview-title">
+    <div class="meeting-overview-head"><div><span class="eyebrow">Weekly command center</span><h2 id="meeting-overview-title">Elder meeting workspace</h2><p>See what is ready, what needs a decision, and who still needs a reminder.</p></div><div class="deadline-status {% if deadline_passed %}late{% endif %}"><span>{% if deadline_passed %}Deadline passed{% else %}Submission deadline{% endif %}</span><strong>{{ digest.effective_submission_deadline|date:"D, M j · g:i A" }}</strong></div></div>
+    <div class="meeting-kpis">
+      <a href="{% url 'events:submission_list' %}?status=pending"><span>Pending review</span><strong>{{ pending_submission_count }}</strong></a>
+      <a href="{% url 'events:submission_list' %}?status=approved"><span>Approved</span><strong>{{ approved_count }}</strong></a>
+      <a href="{% url 'events:submission_list' %}?status=changes"><span>Changes requested</span><strong>{{ changes_requested_count }}</strong></a>
+      <div><span>Ministries missing</span><strong>{{ missing_ministries|length }}</strong></div>
+    </div>
+    <div class="meeting-tools">
+      <label for="submission-deadline"><span>Change deadline</span><input id="submission-deadline" type="datetime-local" name="submission_deadline" value="{{ digest.effective_submission_deadline|date:'Y-m-d\TH:i' }}"></label>
+      <button class="btn btn-ghost btn-sm" name="action" value="deadline">Save deadline</button>
+      <button class="btn btn-primary btn-sm" name="action" value="remind" {% if not missing_ministries and not changes_requested_count %}disabled{% endif %}>Email ministry reminders</button>
+    </div>
+  </section>
+
   {% if pending_submission_count %}<div class="submission-review-alert no-print"><strong>{{ pending_submission_count }} ministry submission{{ pending_submission_count|pluralize }} awaiting review.</strong><a class="btn btn-primary btn-sm" href="{% url 'events:submission_list' %}?status=pending">Review submissions →</a></div>{% endif %}
+
+  <section class="panel submission-readiness no-print">
+    <div class="panel-head"><div><span class="eyebrow">Ministry readiness</span><h2>Submission tracker</h2></div><a class="small" href="{% url 'events:submission_list' %}">Open full review queue →</a></div>
+    <div class="readiness-grid">
+      {% for item in all_submissions %}<article><div><span class="status-dot status-{{ item.status }}"></span><strong>{{ item.ministry.name }}</strong>{% if item.late_for_digest %}<span class="badge late">Late</span>{% endif %}</div><h3>{{ item.title }}</h3><p>{{ item.get_status_display }}{% if item.reviewed_by %} · {{ item.reviewed_by.get_full_name|default:item.reviewed_by.username }}{% endif %}</p></article>{% endfor %}
+      {% for ministry in missing_ministries %}<article class="missing"><div><span class="status-dot"></span><strong>{{ ministry.name }}</strong></div><h3>No submission received</h3><p>{% for leader in ministry.leaders.all %}{{ leader.get_full_name|default:leader.username }}{% if not forloop.last %}, {% endif %}{% empty %}No leader assigned{% endfor %}</p></article>{% empty %}{% if not all_submissions %}<div class="empty">No ministry submissions have been received for this Sunday.</div>{% endif %}{% endfor %}
+    </div>
+  </section>
   <section class="panel announcement-notes">
     <div class="panel-head"><div><span class="eyebrow">Not on the calendar</span><h2>Church updates</h2></div><span class="small muted no-print">Pastoral notes, prayer reminders, and other updates</span></div>
     <div class="panel-body"><textarea name="church_updates" rows="7" placeholder="Add the updates an elder should read to the congregation…">{{ digest.church_updates }}</textarea></div>
@@ -21,7 +44,7 @@
 
   <section class="panel announcement-submissions">
     <div class="panel-head"><div><span class="eyebrow">Approved by the elders</span><h2>Ministry submissions</h2></div><a class="small no-print" href="{% url 'events:submission_list' %}">Manage submissions →</a></div>
-    {% for item in approved_submissions %}<article class="approved-submission priority-{{ item.priority }}"><div><span class="badge">{{ item.get_priority_display }}</span><span class="eyebrow">{{ item.ministry.name }}</span></div><h3>{{ item.title }}</h3><p>{{ item.message|linebreaksbr }}</p></article>{% empty %}<div class="empty">No ministry submissions have been approved for this Sunday.</div>{% endfor %}
+    {% for item in approved_submissions %}<article class="approved-submission priority-{{ item.priority }}"><div class="approved-submission-meta"><div><span class="badge">{{ item.get_priority_display }}</span><span class="eyebrow">{{ item.ministry.name }}</span></div><div class="announcement-order no-print" aria-label="Reorder {{ item.title }}"><button type="submit" name="move_up" value="{{ item.pk }}" title="Move earlier">↑</button><span>{{ forloop.counter }}</span><button type="submit" name="move_down" value="{{ item.pk }}" title="Move later">↓</button></div></div><h3>{{ item.title }}</h3><p>{{ item.message|linebreaksbr }}</p></article>{% empty %}<div class="empty">No ministry submissions have been approved for this Sunday.</div>{% endfor %}
   </section>
 
   <section class="panel elder-acknowledgements no-print">

@@ -3,6 +3,7 @@ from datetime import date, timedelta
 from django.conf import settings
 from django.core.mail import send_mail
 from django.urls import reverse
+from django.utils import timezone
 
 from accounts.models import User
 
@@ -42,7 +43,7 @@ def digest_email_body(digest, occurrences, absolute_url=""):
         lines.append("No calendar announcements are currently selected.")
     submissions = AnnouncementSubmission.objects.filter(
         target_sunday=digest.sunday_date, status=AnnouncementSubmission.Status.APPROVED,
-    ).select_related("ministry")
+    ).select_related("ministry").order_by("display_order", "created_at", "pk")
     if submissions:
         lines.extend(["", "APPROVED MINISTRY SUBMISSIONS"])
         for submission in submissions:
@@ -67,6 +68,39 @@ def email_digest(digest, absolute_url=""):
         recipients,
         fail_silently=False,
     )
+    return sent
+
+
+def email_submission_reminders(digest, ministries, changes, absolute_url=""):
+    """Send each ministry leader a private summary of what still needs attention."""
+    leaders = {}
+    for ministry in ministries:
+        for leader in ministry.leaders.filter(is_active=True).exclude(email=""):
+            leaders.setdefault(leader.pk, {"user": leader, "missing": [], "changes": []})["missing"].append(ministry)
+    for submission in changes:
+        for leader in submission.ministry.leaders.filter(is_active=True).exclude(email=""):
+            leaders.setdefault(leader.pk, {"user": leader, "missing": [], "changes": []})["changes"].append(submission)
+    sent = 0
+    for item in leaders.values():
+        lines = [
+            f"Sunday announcement reminder — {digest.sunday_date:%B %d, %Y}",
+            f"Submission deadline: {timezone.localtime(digest.effective_submission_deadline):%A, %B %d at %I:%M %p}", "",
+        ]
+        if item["missing"]:
+            lines.append("NO SUBMISSION RECEIVED")
+            lines.extend(f"• {ministry.name}" for ministry in item["missing"])
+            lines.append("")
+        if item["changes"]:
+            lines.append("CHANGES REQUESTED")
+            for submission in item["changes"]:
+                lines.append(f"• {submission.title} — {submission.reviewer_note or 'Please review the elder feedback.'}")
+            lines.append("")
+        if absolute_url:
+            lines.append(f"Open ministry submissions: {absolute_url}")
+        sent += send_mail(
+            f"Action needed: Sunday announcements for {digest.sunday_date:%B %d}",
+            "\n".join(lines), settings.DEFAULT_FROM_EMAIL, [item["user"].email], fail_silently=False,
+        )
     return sent
 
 

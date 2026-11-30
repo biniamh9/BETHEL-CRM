@@ -1,7 +1,7 @@
 import calendar as pycal
 import hmac
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from urllib.parse import urlencode
 
 from django.contrib import messages
@@ -9,7 +9,6 @@ from django.contrib.auth.decorators import login_required
 from django.conf import settings
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
-from django.db import models
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -19,7 +18,9 @@ from django.views.decorators.http import require_POST
 from ministries.models import Activity, Ministry, MinistryInquiry
 
 from accounts.models import User
-from .announcements import announcement_occurrences, digest_path, email_digest, next_sunday
+from .announcements import (
+    announcement_occurrences, digest_path, email_digest, email_submission_reminders, next_sunday,
+)
 from .forms import AnnouncementSubmissionForm, ChildEventRegistrationForm, EventForm
 from .models import AnnouncementSubmission, DigestAcknowledgement, Event, SundayAnnouncementDigest
 
@@ -189,6 +190,32 @@ def _can_use_submission_workflow(user):
     return user.can_manage_announcements or user.editable_ministries().exists()
 
 
+def _missing_submission_ministries(sunday_date):
+    return Ministry.objects.filter(is_public=True, leaders__isnull=False).exclude(
+        announcement_submissions__target_sunday=sunday_date,
+    ).prefetch_related("leaders").distinct()
+
+
+def _reorder_approved_submission(sunday_date, submission_id, direction):
+    approved = list(AnnouncementSubmission.objects.filter(
+        target_sunday=sunday_date, status=AnnouncementSubmission.Status.APPROVED,
+    ).order_by("display_order", "created_at", "pk"))
+    for index, item in enumerate(approved, start=1):
+        if item.display_order != index:
+            AnnouncementSubmission.objects.filter(pk=item.pk).update(display_order=index)
+            item.display_order = index
+    current = next((index for index, item in enumerate(approved) if item.pk == submission_id), None)
+    offset = -1 if direction == "up" else 1
+    if current is None or not 0 <= current + offset < len(approved):
+        return False
+    neighbor = approved[current + offset]
+    item = approved[current]
+    item.display_order, neighbor.display_order = neighbor.display_order, item.display_order
+    AnnouncementSubmission.objects.filter(pk=item.pk).update(display_order=item.display_order)
+    AnnouncementSubmission.objects.filter(pk=neighbor.pk).update(display_order=neighbor.display_order)
+    return True
+
+
 @login_required
 def submission_list(request):
     if not _can_use_submission_workflow(request.user):
@@ -271,6 +298,57 @@ def announcements(request, sunday=None):
     digest, _ = SundayAnnouncementDigest.objects.get_or_create(sunday_date=sunday_date)
     if request.method == "POST":
         action = request.POST.get("action", "save")
+        if request.POST.get("move_up"):
+            action, submission_id = "order_up", request.POST["move_up"]
+        elif request.POST.get("move_down"):
+            action, submission_id = "order_down", request.POST["move_down"]
+        else:
+            submission_id = request.POST.get("submission_id", "")
+        if action == "deadline":
+            raw_deadline = request.POST.get("submission_deadline", "").strip()
+            try:
+                deadline = datetime.fromisoformat(raw_deadline)
+                if timezone.is_naive(deadline):
+                    deadline = timezone.make_aware(deadline, timezone.get_current_timezone())
+                sunday_start = timezone.make_aware(datetime.combine(sunday_date, time.min), timezone.get_current_timezone())
+                if deadline >= sunday_start:
+                    raise ValueError
+            except (TypeError, ValueError):
+                messages.warning(request, "Choose a valid deadline before Sunday.")
+            else:
+                digest.submission_deadline = deadline
+                digest.save(update_fields=["submission_deadline", "updated_at"])
+                messages.success(request, "The ministry submission deadline was updated.")
+            return redirect(digest_path(digest))
+        if action in {"order_up", "order_down"}:
+            try:
+                submission_id = int(submission_id)
+            except ValueError:
+                raise Http404
+            _reorder_approved_submission(sunday_date, submission_id, action.removeprefix("order_"))
+            if digest.status == SundayAnnouncementDigest.Status.READY:
+                digest.status = SundayAnnouncementDigest.Status.DRAFT
+                digest.reviewed_by = None
+                digest.reviewed_at = None
+                digest.save(update_fields=["status", "reviewed_by", "reviewed_at", "updated_at"])
+                digest.acknowledgements.all().delete()
+                messages.warning(request, "The order changed, so the sheet returned to draft for review.")
+            return redirect(digest_path(digest))
+        if action == "remind":
+            missing = _missing_submission_ministries(sunday_date)
+            changes = AnnouncementSubmission.objects.filter(
+                target_sunday=sunday_date, status=AnnouncementSubmission.Status.CHANGES,
+            ).select_related("ministry").prefetch_related("ministry__leaders")
+            try:
+                sent = email_submission_reminders(
+                    digest, missing, changes,
+                    request.build_absolute_uri(reverse("events:submission_list")),
+                )
+            except Exception:
+                messages.error(request, "Reminders could not be sent. Check the portal email settings and try again.")
+            else:
+                messages.success(request, f"Reminder email sent to {sent} ministry leader account{'' if sent == 1 else 's'}.") if sent else messages.warning(request, "No leader with an email address currently needs a reminder.")
+            return redirect(digest_path(digest))
         if action == "acknowledge":
             if digest.status != SundayAnnouncementDigest.Status.READY:
                 messages.warning(request, "The sheet must be marked ready before elders acknowledge it.")
@@ -321,15 +399,15 @@ def announcements(request, sunday=None):
         digest.save(update_fields=update_fields)
         return redirect(digest_path(digest))
     history = SundayAnnouncementDigest.objects.exclude(pk=digest.pk)[:8]
+    all_submissions = list(AnnouncementSubmission.objects.filter(
+        target_sunday=sunday_date,
+    ).select_related("ministry", "submitted_by", "reviewed_by").order_by("status", "display_order", "created_at"))
+    for item in all_submissions:
+        item.late_for_digest = item.created_at > digest.effective_submission_deadline
     approved_submissions = AnnouncementSubmission.objects.filter(
         target_sunday=sunday_date, status=AnnouncementSubmission.Status.APPROVED,
-    ).select_related("ministry", "submitted_by").order_by(
-        models.Case(
-            models.When(priority=AnnouncementSubmission.Priority.URGENT, then=0),
-            models.When(priority=AnnouncementSubmission.Priority.IMPORTANT, then=1),
-            default=2,
-        ), "ministry__name", "created_at",
-    )
+    ).select_related("ministry", "submitted_by").order_by("display_order", "created_at", "pk")
+    missing_ministries = _missing_submission_ministries(sunday_date)
     elders = User.objects.filter(is_active=True, role__in=[User.Role.ADMIN, User.Role.ELDER]).order_by("first_name", "last_name")
     acknowledgements = {item.elder_id: item for item in digest.acknowledgements.select_related("elder")}
     for elder in elders:
@@ -341,6 +419,11 @@ def announcements(request, sunday=None):
         "next_sunday": sunday_date + timedelta(days=7),
         "history": history,
         "approved_submissions": approved_submissions,
+        "all_submissions": all_submissions,
+        "missing_ministries": missing_ministries,
+        "deadline_passed": timezone.now() > digest.effective_submission_deadline,
+        "changes_requested_count": sum(item.status == AnnouncementSubmission.Status.CHANGES for item in all_submissions),
+        "approved_count": sum(item.status == AnnouncementSubmission.Status.APPROVED for item in all_submissions),
         "elders": elders,
         "has_acknowledged": request.user.pk in acknowledgements,
         "pending_submission_count": AnnouncementSubmission.objects.filter(

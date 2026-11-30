@@ -1,7 +1,7 @@
 import calendar as pycal
 import re
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -245,6 +245,10 @@ class SundayAnnouncementDigest(models.Model):
         blank=True,
         help_text="Pastoral notes, prayer reminders, and updates that are not calendar events.",
     )
+    submission_deadline = models.DateTimeField(
+        null=True, blank=True,
+        help_text="Deadline for ministry submissions. If empty, Friday at 6:00 PM is used.",
+    )
     reviewed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="reviewed_sunday_digests",
     )
@@ -258,6 +262,13 @@ class SundayAnnouncementDigest(models.Model):
 
     def __str__(self):
         return f"Sunday announcements — {self.sunday_date:%B %-d, %Y}"
+
+    @property
+    def effective_submission_deadline(self):
+        if self.submission_deadline:
+            return self.submission_deadline
+        deadline = datetime.combine(self.sunday_date - timedelta(days=2), time(18, 0))
+        return timezone.make_aware(deadline, timezone.get_current_timezone())
 
 
 class AnnouncementSubmission(models.Model):
@@ -277,6 +288,7 @@ class AnnouncementSubmission(models.Model):
     title = models.CharField(max_length=150)
     message = models.TextField(help_text="Write the short message an elder can read to the congregation.")
     priority = models.CharField(max_length=12, choices=Priority.choices, default=Priority.NORMAL)
+    display_order = models.PositiveSmallIntegerField(default=0)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING, db_index=True)
     reviewer_note = models.TextField(blank=True)
     submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="announcement_submissions")
@@ -297,6 +309,12 @@ class AnnouncementSubmission(models.Model):
     def clean(self):
         if self.target_sunday and self.target_sunday.weekday() != 6:
             raise ValidationError({"target_sunday": "Choose a Sunday."})
+
+    @property
+    def is_late(self):
+        deadline = datetime.combine(self.target_sunday - timedelta(days=2), time(18, 0))
+        deadline = timezone.make_aware(deadline, timezone.get_current_timezone())
+        return bool(self.created_at and self.created_at > deadline)
 
 
 class DigestAcknowledgement(models.Model):

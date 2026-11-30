@@ -4,6 +4,7 @@ from datetime import date, datetime, time, timedelta
 from io import BytesIO
 
 from django.core.cache import cache
+from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.urls import reverse
@@ -515,6 +516,48 @@ class AnnouncementSubmissionWorkflowTest(SeededTestCase):
             reverse("events:announcements_date", args=[sunday.isoformat()]), {"action": "acknowledge"},
         )
         self.assertEqual(DigestAcknowledgement.objects.filter(digest=digest, elder=acknowledgement.elder).count(), 1)
+
+    def test_elder_can_set_deadline_and_email_missing_ministries(self):
+        from accounts.models import User
+
+        sunday = self.sunday()
+        User.objects.filter(username="kibrom").update(email="choir-leader@example.org")
+        custom_deadline = datetime.combine(sunday - timedelta(days=3), time(19, 30))
+        self.login("dawit")
+        response = self.client.post(reverse("events:announcements_date", args=[sunday.isoformat()]), {
+            "action": "deadline", "submission_deadline": custom_deadline.strftime("%Y-%m-%dT%H:%M"),
+        })
+        self.assertRedirects(response, reverse("events:announcements_date", args=[sunday.isoformat()]))
+        digest = SundayAnnouncementDigest.objects.get(sunday_date=sunday)
+        self.assertEqual(timezone.localtime(digest.submission_deadline).replace(tzinfo=None), custom_deadline)
+
+        page = self.client.get(reverse("events:announcements_date", args=[sunday.isoformat()]))
+        self.assertGreater(len(page.context["missing_ministries"]), 0)
+        self.client.post(reverse("events:announcements_date", args=[sunday.isoformat()]), {"action": "remind"})
+        self.assertGreater(len(mail.outbox), 0)
+        self.assertIn("Action needed: Sunday announcements", mail.outbox[0].subject)
+
+    def test_elder_can_reorder_approved_announcements(self):
+        from accounts.models import User
+
+        sunday = self.sunday()
+        choir = Ministry.objects.get(name="Choir Ministry")
+        submitter = User.objects.get(username="kibrom")
+        first = AnnouncementSubmission.objects.create(
+            ministry=choir, target_sunday=sunday, title="First", message="First message",
+            submitted_by=submitter, status=AnnouncementSubmission.Status.APPROVED, display_order=1,
+        )
+        second = AnnouncementSubmission.objects.create(
+            ministry=choir, target_sunday=sunday, title="Second", message="Second message",
+            submitted_by=submitter, status=AnnouncementSubmission.Status.APPROVED, display_order=2,
+        )
+        self.login("dawit")
+        self.client.post(reverse("events:announcements_date", args=[sunday.isoformat()]), {"move_down": first.pk})
+        first.refresh_from_db()
+        second.refresh_from_db()
+        self.assertEqual((first.display_order, second.display_order), (2, 1))
+        page = self.client.get(reverse("events:announcements_date", args=[sunday.isoformat()]))
+        self.assertEqual(list(page.context["approved_submissions"]), [second, first])
 
 
 class ActivitiesPageTest(SeededTestCase):
