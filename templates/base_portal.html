@@ -65,6 +65,7 @@
 
       {% if user.can_manage_users %}
         <h4>Administration</h4>
+        <a href="{% url 'accounts:member_list' %}" class="{% if '/accounts/members/' in path %}on{% endif %}">{% include "partials/icon.html" with i="team" %}Member database</a>
         <a href="{% url 'accounts:team' %}" class="{% if '/accounts/team' in path %}on{% endif %}">{% include "partials/icon.html" with i="team" %}Team &amp; logins</a>
         <a href="{% url 'accounts:access_requests' %}" class="{% if '/accounts/access-requests' in path %}on{% endif %}">{% include "partials/icon.html" with i="user" %}Access requests</a>
         <a href="{% url 'core:hero_manager' %}" class="{% if '/portal/site/hero-images/' in path %}on{% endif %}">{% include "partials/icon.html" with i="globe" %}Hero images</a>
@@ -72,6 +73,7 @@
       {% endif %}
 
       <h4>Account</h4>
+      <a href="{% url 'accounts:my_member_card' %}" class="{% if '/accounts/membership-card/' in path or '/card/' in path %}on{% endif %}">{% include "partials/icon.html" with i="user" %}My member card</a>
       <a href="{% url 'accounts:profile' %}" class="{% if '/accounts/profile' in path %}on{% endif %}">{% include "partials/icon.html" with i="user" %}My profile</a>
       <a href="{% url 'core:home' %}">{% include "partials/icon.html" with i="globe" %}Public website</a>
     </nav>

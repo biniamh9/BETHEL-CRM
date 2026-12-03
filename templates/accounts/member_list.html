@@ -1,0 +1,14 @@
+{% extends "base_portal.html" %}
+{% block page_title %}Member database{% endblock %}
+{% block content %}
+<div class="page-head"><div><span class="eyebrow">Private administration</span><h1>Member database</h1><p class="muted">Manage church membership records and digital cards. Portal access remains separate.</p></div><a class="btn btn-primary btn-sm" href="{% url 'accounts:member_new' %}">+ Add member</a></div>
+<form class="panel filters member-filters" method="get">
+  <input type="search" name="q" value="{{ query }}" placeholder="Search name, member ID, email, or phone" aria-label="Search members">
+  <select name="status" aria-label="Membership status"><option value="">All statuses</option>{% for value,label in statuses %}<option value="{{ value }}"{% if current_status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <button class="btn btn-ghost btn-sm">Filter</button>{% if query or current_status %}<a class="btn btn-ghost btn-sm" href="{% url 'accounts:member_list' %}">Clear</a>{% endif %}
+</form>
+<div class="panel"><div class="table-wrap"><table><thead><tr><th>Member</th><th>Member ID</th><th>Status</th><th>Contact</th><th>Member since</th><th></th></tr></thead><tbody>
+{% for member in members %}<tr><td><div class="member-table-name">{% if member.photo_blob %}<img src="{% url 'accounts:member_photo' member.pk %}" alt="">{% else %}<span>{{ member.display_name|first|upper }}</span>{% endif %}<div><b>{{ member.display_name }}</b><small>{% if member.user %}Portal linked{% else %}No portal login{% endif %}</small></div></div></td><td><code>{{ member.member_number }}</code></td><td><span class="badge {{ member.status }}">{{ member.get_status_display }}</span></td><td class="small">{{ member.email|default:"—" }}{% if member.phone %}<br>{{ member.phone }}{% endif %}</td><td>{{ member.member_since|date:"M j, Y"|default:"—" }}</td><td class="num"><a class="btn btn-ghost btn-sm" href="{% url 'accounts:member_card' member.pk %}">View card</a> <a class="btn btn-ghost btn-sm" href="{% url 'accounts:member_edit' member.pk %}">Manage</a></td></tr>
+{% empty %}<tr><td colspan="6" class="empty">No matching member records. <a href="{% url 'accounts:member_new' %}">Add the first member.</a></td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endblock %}

@@ -1,9 +1,10 @@
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
+from django.db.models import Q
 
 from ministries.models import Ministry
 
-from .models import MinistryAccessRequest, User
+from .models import ChurchMember, MinistryAccessRequest, User
 
 
 class RegistrationForm(UserCreationForm):
@@ -103,3 +104,43 @@ class TeamMemberForm(forms.ModelForm):
             user.save()
             user.led_ministries.set(self.cleaned_data["ministries"])
         return user
+
+
+class ChurchMemberForm(forms.ModelForm):
+    photo = forms.FileField(
+        required=False, label="Member photo",
+        help_text="Optional JPG, PNG, or WebP. The portal securely resizes it below 1 MB.",
+        widget=forms.ClearableFileInput(attrs={"accept": "image/jpeg,image/png,image/webp", "data-optimize-image": "1"}),
+    )
+    remove_photo = forms.BooleanField(required=False, label="Remove current photo")
+
+    class Meta:
+        model = ChurchMember
+        fields = (
+            "user", "first_name", "last_name", "preferred_name", "email", "phone", "address",
+            "date_of_birth", "member_since", "status", "notes",
+        )
+        widgets = {
+            "date_of_birth": forms.DateInput(attrs={"type": "date"}),
+            "member_since": forms.DateInput(attrs={"type": "date"}),
+            "address": forms.Textarea(attrs={"rows": 3}),
+            "notes": forms.Textarea(attrs={"rows": 4}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        linked_id = self.instance.user_id if self.instance and self.instance.pk else None
+        self.fields["user"].queryset = User.objects.filter(
+            Q(membership__isnull=True) | Q(pk=linked_id)
+        ).order_by("first_name", "last_name")
+
+    def clean_photo(self):
+        from core.image_processing import ImageProcessingError, validate_image_upload
+
+        upload = self.cleaned_data.get("photo")
+        if upload:
+            try:
+                validate_image_upload(upload)
+            except ImageProcessingError as exc:
+                raise forms.ValidationError(str(exc)) from exc
+        return upload

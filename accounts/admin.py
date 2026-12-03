@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
-from .models import MinistryAccessRequest, User
+from .models import ChurchMember, MinistryAccessRequest, User
 
 
 @admin.register(User)
@@ -29,3 +29,11 @@ class MinistryAccessRequestAdmin(admin.ModelAdmin):
     def reject_requests(self, request, queryset):
         for access_request in queryset:
             access_request.reject(request.user)
+
+
+@admin.register(ChurchMember)
+class ChurchMemberAdmin(admin.ModelAdmin):
+    list_display = ("member_number", "first_name", "last_name", "status", "member_since", "user")
+    list_filter = ("status", "member_since")
+    search_fields = ("member_number", "first_name", "last_name", "preferred_name", "email", "phone")
+    readonly_fields = ("member_number", "created_at", "updated_at")

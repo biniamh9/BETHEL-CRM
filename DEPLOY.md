@@ -140,6 +140,12 @@ Until then, the giving page shows Zelle / check / cash instructions and the pled
 **Email (receipts and password resets)** — from Gmail (app password), SendGrid, Resend, etc.:
 `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL`.
 
+**Apple Wallet membership cards** — the member database and printable cards work without Apple credentials. To enable
+the **Add to Apple Wallet** button, an Apple Developer Account Holder or Admin must register a Pass Type ID and create
+its Pass Type ID certificate. Export the certificate and private key as PEM, download Apple's current WWDR intermediate
+certificate as PEM, base64-encode each PEM file, and add the `APPLE_WALLET_*` values from `.env.example` to Vercel.
+Treat the certificate and private key as production secrets. Redeploy after adding them.
+
 **File uploads on the Resources page (Supabase Storage)** — until this is set, Resources accepts links only (Google Drive, YouTube...):
 1. Supabase → **Storage** → **New bucket**, name `resources`, leave **Public** off.
 2. Supabase → **Storage** → **S3 Configuration** (Settings): copy the **Endpoint** and **Region**, then **New access key**.

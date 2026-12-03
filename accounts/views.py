@@ -1,13 +1,18 @@
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.db.models import Q
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
 from fundraising.models import Donation
 
 from .decorators import admin_required
-from .forms import ProfileForm, RegistrationForm, TeamMemberForm
-from .models import MinistryAccessRequest, User
+from .forms import ChurchMemberForm, ProfileForm, RegistrationForm, TeamMemberForm
+from .models import ChurchMember, MinistryAccessRequest, User
+from .wallet import WalletConfigurationError, build_member_pass, wallet_is_configured
+from core.image_processing import ImageProcessingError, optimize_image_upload
 
 
 def register(request):
@@ -83,3 +88,94 @@ def access_request_review(request, pk):
             access_request.reject(request.user)
             messages.success(request, "Ministry access request rejected.")
     return redirect("accounts:access_requests")
+
+
+@admin_required
+def member_list(request):
+    query = request.GET.get("q", "").strip()
+    status = request.GET.get("status", "")
+    members = ChurchMember.objects.select_related("user")
+    if query:
+        members = members.filter(
+            Q(first_name__icontains=query) | Q(last_name__icontains=query)
+            | Q(preferred_name__icontains=query) | Q(member_number__icontains=query)
+            | Q(email__icontains=query) | Q(phone__icontains=query)
+        )
+    if status in {value for value, _ in ChurchMember.Status.choices}:
+        members = members.filter(status=status)
+    else:
+        status = ""
+    return render(request, "accounts/member_list.html", {
+        "members": members, "query": query, "current_status": status, "statuses": ChurchMember.Status.choices,
+    })
+
+
+@admin_required
+def member_edit(request, pk=None):
+    member = get_object_or_404(ChurchMember, pk=pk) if pk else ChurchMember()
+    form = ChurchMemberForm(request.POST or None, request.FILES or None, instance=member)
+    if request.method == "POST" and form.is_valid():
+        saved = form.save(commit=False)
+        upload = form.cleaned_data.get("photo")
+        if form.cleaned_data.get("remove_photo"):
+            saved.photo_blob, saved.photo_content_type, saved.photo_filename = b"", "", ""
+        elif upload:
+            try:
+                data, filename, content_type = optimize_image_upload(upload)
+            except ImageProcessingError as exc:
+                form.add_error("photo", str(exc))
+            else:
+                saved.photo_blob, saved.photo_filename, saved.photo_content_type = data, filename, content_type
+        if not form.errors:
+            saved.save()
+            messages.success(request, f"Saved member record for {saved.display_name}.")
+            return redirect("accounts:member_card", pk=saved.pk)
+    return render(request, "accounts/member_form.html", {"form": form, "member": member if member.pk else None})
+
+
+def _authorized_member(request, pk):
+    member = get_object_or_404(ChurchMember.objects.select_related("user"), pk=pk)
+    if not request.user.can_manage_users and member.user_id != request.user.pk:
+        raise PermissionDenied
+    return member
+
+
+@login_required
+def my_member_card(request):
+    try:
+        member = request.user.membership
+    except ChurchMember.DoesNotExist:
+        return render(request, "accounts/member_card_missing.html")
+    return redirect("accounts:member_card", pk=member.pk)
+
+
+@login_required
+def member_card(request, pk):
+    member = _authorized_member(request, pk)
+    return render(request, "accounts/member_card.html", {
+        "member": member, "wallet_configured": wallet_is_configured(),
+    })
+
+
+@login_required
+def member_photo(request, pk):
+    member = _authorized_member(request, pk)
+    if not member.photo_blob:
+        raise Http404
+    return HttpResponse(bytes(member.photo_blob), content_type=member.photo_content_type or "image/jpeg")
+
+
+@login_required
+def member_wallet_pass(request, pk):
+    member = _authorized_member(request, pk)
+    if member.status != ChurchMember.Status.ACTIVE:
+        messages.error(request, "Only active membership cards can be added to Apple Wallet.")
+        return redirect("accounts:member_card", pk=member.pk)
+    try:
+        pass_bytes = build_member_pass(request, member)
+    except (WalletConfigurationError, ValueError, TypeError):
+        messages.error(request, "Apple Wallet is not configured yet. Ask an administrator to finish the signing setup.")
+        return redirect("accounts:member_card", pk=member.pk)
+    response = HttpResponse(pass_bytes, content_type="application/vnd.apple.pkpass")
+    response["Content-Disposition"] = f'attachment; filename="bethel-{member.member_number}.pkpass"'
+    return response

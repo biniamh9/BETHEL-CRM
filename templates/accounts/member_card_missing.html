@@ -1,0 +1,3 @@
+{% extends "base_portal.html" %}
+{% block page_title %}My member card{% endblock %}
+{% block content %}<div class="panel member-card-missing"><div class="panel-body"><span class="eyebrow">Membership card</span><h1>Your account is not linked to a member record yet.</h1><p class="muted">Please ask a church administrator to create or link your membership record. Your portal login will continue to work normally.</p><a class="btn btn-primary" href="{% url 'accounts:profile' %}">Return to my profile</a></div></div>{% endblock %}

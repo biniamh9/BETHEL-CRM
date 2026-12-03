@@ -1,0 +1,18 @@
+{% extends "base_portal.html" %}
+{% block page_title %}Member card · {{ member.display_name }}{% endblock %}
+{% block content %}
+<div class="page-head no-print"><div>{% if user.can_manage_users %}<a class="back" href="{% url 'accounts:member_list' %}">← Member database</a>{% endif %}<span class="eyebrow">Digital membership</span><h1>{{ member.display_name }}</h1></div><div class="actions">{% if user.can_manage_users %}<a class="btn btn-ghost btn-sm" href="{% url 'accounts:member_edit' member.pk %}">Manage record</a>{% endif %}<button class="btn btn-ghost btn-sm" type="button" onclick="window.print()">Print / save PDF</button></div></div>
+<div class="membership-card-shell">
+  <article class="membership-card" aria-label="Bethel membership card">
+    <div class="membership-card-brand"><span class="membership-cross">✦</span><div><b>Bethel Eritrean Church</b><small>Faith · Family · Community</small></div><span class="badge {{ member.status }}">{{ member.get_status_display }}</span></div>
+    <div class="membership-card-body">
+      <div class="membership-portrait">{% if member.photo_blob %}<img src="{% url 'accounts:member_photo' member.pk %}" alt="Portrait of {{ member.display_name }}">{% else %}<span>{{ member.display_name|first|upper }}</span>{% endif %}</div>
+      <div><span class="card-label">MEMBER</span><h2>{{ member.display_name }}</h2><div class="member-card-meta"><div><span class="card-label">MEMBER ID</span><b>{{ member.member_number }}</b></div>{% if member.member_since %}<div><span class="card-label">MEMBER SINCE</span><b>{{ member.member_since|date:"Y" }}</b></div>{% endif %}</div></div>
+    </div>
+    <div class="membership-card-foot"><span>This card remains the property of Bethel Eritrean Church.</span><b>{{ member.member_number }}</b></div>
+  </article>
+  <aside class="member-card-actions no-print"><span class="eyebrow">Carry it with you</span><h2>Your membership card, ready when needed.</h2><p>Print the card, save it as a PDF, or add the signed digital pass to Apple Wallet on an iPhone.</p>
+    {% if member.status == 'active' and wallet_configured %}<a class="apple-wallet-button" href="{% url 'accounts:member_wallet_pass' member.pk %}"><span>＋</span><div><small>Add to</small><b>Apple Wallet</b></div></a>{% elif not wallet_configured %}<div class="wallet-setup-note"><strong>Apple Wallet setup is pending</strong><p>An administrator must add the Apple Pass Type certificate and signing credentials before passes can be issued.</p></div>{% else %}<div class="wallet-setup-note"><strong>Card inactive</strong><p>Only active member cards can be added to Apple Wallet.</p></div>{% endif %}
+  </aside>
+</div>
+{% endblock %}

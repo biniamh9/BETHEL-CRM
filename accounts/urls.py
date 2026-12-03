@@ -51,4 +51,11 @@ urlpatterns = [
     path("team/<int:pk>/", views.team_edit, name="team_edit"),
     path("access-requests/", views.access_requests, name="access_requests"),
     path("access-requests/<int:pk>/review/", views.access_request_review, name="access_request_review"),
+    path("members/", views.member_list, name="member_list"),
+    path("members/new/", views.member_edit, name="member_new"),
+    path("members/<int:pk>/edit/", views.member_edit, name="member_edit"),
+    path("members/<int:pk>/card/", views.member_card, name="member_card"),
+    path("members/<int:pk>/photo/", views.member_photo, name="member_photo"),
+    path("members/<int:pk>/wallet/", views.member_wallet_pass, name="member_wallet_pass"),
+    path("membership-card/", views.my_member_card, name="my_member_card"),
 ]

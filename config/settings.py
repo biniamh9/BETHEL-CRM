@@ -207,6 +207,14 @@ EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Bethel Eritrean Church <no-reply@example.org>")
 CRON_SECRET = os.environ.get("CRON_SECRET", "")
 
+# Apple Wallet membership cards. Certificate/key values are base64-encoded PEM files.
+APPLE_WALLET_PASS_TYPE_ID = os.environ.get("APPLE_WALLET_PASS_TYPE_ID", "")
+APPLE_WALLET_TEAM_ID = os.environ.get("APPLE_WALLET_TEAM_ID", "")
+APPLE_WALLET_CERTIFICATE_BASE64 = os.environ.get("APPLE_WALLET_CERTIFICATE_BASE64", "")
+APPLE_WALLET_PRIVATE_KEY_BASE64 = os.environ.get("APPLE_WALLET_PRIVATE_KEY_BASE64", "")
+APPLE_WALLET_PRIVATE_KEY_PASSWORD = os.environ.get("APPLE_WALLET_PRIVATE_KEY_PASSWORD", "")
+APPLE_WALLET_WWDR_CERTIFICATE_BASE64 = os.environ.get("APPLE_WALLET_WWDR_CERTIFICATE_BASE64", "")
+
 # Stripe online giving. Leave blank to show only offline giving options.
 STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
 STRIPE_PUBLISHABLE_KEY = os.environ.get("STRIPE_PUBLISHABLE_KEY", "")
