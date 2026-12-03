@@ -2,7 +2,7 @@ import os
 from io import BytesIO
 from unittest import mock
 
-from PIL import Image
+from PIL import Image, ImageStat
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.http import HttpResponse
@@ -12,6 +12,7 @@ from django.urls import reverse
 from accounts.models import User
 from core.middleware import DatabaseConfigCheck
 from core.models import HeroImage
+from core.image_processing import MAX_IMAGE_BYTES, optimize_image_upload
 
 
 class DeploymentTest(TestCase):
@@ -115,6 +116,29 @@ class DeploymentTest(TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertIn(b"Reload the form", response.content)
         self.assertNotIn(b"test failure", response.content)
+
+
+class ImageEnhancementTest(TestCase):
+    def test_optimizer_lifts_dark_photo_and_reduces_color_cast(self):
+        source = Image.new("RGB", (1200, 800), (88, 52, 38))
+        source.paste((118, 73, 52), (600, 0, 1200, 800))
+        original_luma = ImageStat.Stat(source.convert("L")).mean[0]
+        original_means = ImageStat.Stat(source).mean
+        output = BytesIO()
+        source.save(output, "JPEG", quality=95)
+        upload = SimpleUploadedFile("dark-warm.jpg", output.getvalue(), content_type="image/jpeg")
+
+        data, filename, content_type = optimize_image_upload(upload)
+        enhanced = Image.open(BytesIO(data)).convert("RGB")
+        enhanced_means = ImageStat.Stat(enhanced).mean
+
+        self.assertLessEqual(len(data), MAX_IMAGE_BYTES)
+        self.assertEqual(filename, "dark-warm.jpg")
+        self.assertEqual(content_type, "image/jpeg")
+        self.assertGreater(ImageStat.Stat(enhanced.convert("L")).mean[0], original_luma)
+        original_cast = (max(original_means) - min(original_means)) / (sum(original_means) / 3)
+        enhanced_cast = (max(enhanced_means) - min(enhanced_means)) / (sum(enhanced_means) / 3)
+        self.assertLess(enhanced_cast, original_cast)
 
 
 class HeroImageManagementTest(TestCase):

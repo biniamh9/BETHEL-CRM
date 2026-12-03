@@ -4,7 +4,7 @@ from io import BytesIO
 from pathlib import Path
 import re
 
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageEnhance, ImageOps, ImageStat, UnidentifiedImageError
 
 MAX_IMAGE_BYTES = 950 * 1024
 MAX_IMAGE_EDGE = 2400
@@ -12,6 +12,42 @@ MAX_IMAGE_EDGE = 2400
 
 class ImageProcessingError(ValueError):
     pass
+
+
+def _clamp(value, low, high):
+    return max(low, min(high, value))
+
+
+def enhance_image(image):
+    """Apply conservative adaptive light, contrast, and white-balance correction."""
+    preview = image.copy()
+    preview.thumbnail((320, 320), Image.Resampling.BILINEAR)
+    means = ImageStat.Stat(preview).mean[:3]
+    target = sum(means) / 3
+    if target > 1 and max(means) - min(means) > 4:
+        gains = [_clamp(target / max(channel, 1), .90, 1.10) for channel in means]
+        channels = image.split()
+        image = Image.merge("RGB", tuple(
+            channel.point(lambda value, gain=gain: min(255, round(value * gain)))
+            for channel, gain in zip(channels, gains)
+        ))
+
+    preview = image.copy()
+    preview.thumbnail((320, 320), Image.Resampling.BILINEAR)
+    luminance = preview.convert("L")
+    luminance_stat = ImageStat.Stat(luminance)
+    brightness = luminance_stat.mean[0]
+    contrast = luminance_stat.stddev[0]
+    if brightness < 108:
+        image = ImageEnhance.Brightness(image).enhance(_clamp(124 / max(brightness, 1), 1.02, 1.18))
+    elif brightness > 190:
+        image = ImageEnhance.Brightness(image).enhance(_clamp(170 / brightness, .92, .98))
+    if contrast < 42:
+        image = ImageEnhance.Contrast(image).enhance(1.12)
+    elif contrast < 58:
+        image = ImageEnhance.Contrast(image).enhance(1.06)
+    image = ImageEnhance.Color(image).enhance(1.03)
+    return image
 
 
 def automatic_caption(filename, album_title="", position=None):
@@ -47,8 +83,8 @@ def validate_image_upload(upload, max_source_mb=4):
     return upload
 
 
-def optimize_image_upload(upload, max_bytes=MAX_IMAGE_BYTES, max_edge=MAX_IMAGE_EDGE):
-    """Normalize orientation and return a progressive JPEG below the byte ceiling."""
+def optimize_image_upload(upload, max_bytes=MAX_IMAGE_BYTES, max_edge=MAX_IMAGE_EDGE, enhance=True):
+    """Normalize, gently enhance, and return a progressive JPEG below the byte ceiling."""
     upload.seek(0)
     try:
         image = Image.open(upload)
@@ -63,7 +99,11 @@ def optimize_image_upload(upload, max_bytes=MAX_IMAGE_BYTES, max_edge=MAX_IMAGE_
         image = background
     else:
         image = image.convert("RGB")
+    if enhance:
+        image = enhance_image(image)
     image.thumbnail((max_edge, max_edge), Image.Resampling.LANCZOS)
+    if enhance:
+        image = ImageEnhance.Sharpness(image).enhance(1.06)
     quality = 88
     while True:
         output = BytesIO()
