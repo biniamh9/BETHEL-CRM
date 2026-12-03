@@ -12,6 +12,7 @@
     <nav class="portal-nav" aria-label="Portal">
       <h4>Overview</h4>
       <a href="{% url 'core:portal' %}" class="{% if path == '/portal/' %}on{% endif %}">{% include "partials/icon.html" with i="home" %}Dashboard</a>
+      {% if user.can_manage_announcements or ems %}<a href="{% url 'events:leadership_center' %}" class="{% if '/portal/leadership/' in path %}on{% endif %}">{% include "partials/icon.html" with i="team" %}Leadership center</a>{% endif %}
 
       {% if ms or ems or user.can_manage_announcements %}<h4>Ministry work</h4>{% endif %}
       {% if ms %}

@@ -1,0 +1,28 @@
+{% extends "base_portal.html" %}
+{% block page_title %}Leadership center{% endblock %}
+{% block content %}
+<div class="page-head"><div><span class="eyebrow">One source of truth</span><h1>Leadership decision center</h1><p class="muted">Approved direction from the pastor and elders, with clear ownership and ministry acknowledgement.</p></div>{% if user.can_manage_announcements %}<a class="btn btn-primary btn-sm" href="{% url 'events:leadership_new' %}">+ New leadership item</a>{% endif %}</div>
+
+<div class="stats">
+  <div class="stat"><span>Active</span><b>{{ active_count }}</b><small>Published direction</small></div>
+  {% if user.can_manage_announcements %}<div class="stat"><span>Drafts</span><b>{{ draft_count }}</b><small>Not yet distributed</small></div>{% endif %}
+  <div class="stat"><span>Overdue</span><b>{{ overdue_count }}</b><small>Past the due date</small></div>
+  <div class="stat"><span>{% if user.can_manage_announcements %}Awaiting responses{% else %}Your response{% endif %}</span><b>{{ needs_response_count }}</b><small>Awaiting acknowledgement</small></div>
+</div>
+
+<form class="panel filters" method="get">
+  <select name="status" aria-label="Filter leadership items by status" onchange="this.form.submit()"><option value="">All statuses</option>{% for value,label in statuses %}<option value="{{ value }}"{% if status_filter == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <select name="kind" aria-label="Filter leadership items by type" onchange="this.form.submit()"><option value="">All types</option>{% for value,label in kinds %}<option value="{{ value }}"{% if kind_filter == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  {% if status_filter or kind_filter %}<a class="btn btn-ghost btn-sm" href="{% url 'events:leadership_center' %}">Clear</a>{% endif %}
+</form>
+
+<div class="submission-grid">
+{% for item in directives %}
+  <article class="panel submission-card priority-{{ item.priority }}">
+    <div class="panel-head"><div><span class="eyebrow">{{ item.get_kind_display }} · {{ item.scope_label }}</span><h2><a href="{% url 'events:leadership_detail' item.pk %}">{{ item.title }}</a></h2></div><span class="badge {% if item.status == 'published' %}ok{% elif item.status == 'draft' %}pending{% endif %}">{{ item.get_status_display }}</span></div>
+    <div class="panel-body"><p>{{ item.summary|truncatewords:42 }}</p><p class="small muted">Effective {{ item.effective_date|date:"M j, Y" }}{% if item.due_date %} · Due {{ item.due_date|date:"M j, Y" }}{% endif %}{% if item.owner %} · Owner: {{ item.owner }}{% endif %}</p>{% if item.is_overdue %}<span class="badge bad">Overdue</span>{% endif %}</div>
+    <div class="submission-actions"><a class="btn btn-ghost btn-sm" href="{% url 'events:leadership_detail' item.pk %}">Open and respond</a>{% if user.can_manage_announcements %}<a class="btn btn-ghost btn-sm" href="{% url 'events:leadership_edit' item.pk %}">Edit</a>{% endif %}</div>
+  </article>
+{% empty %}<div class="panel"><div class="empty">No leadership items match this view.{% if user.can_manage_announcements %} <a href="{% url 'events:leadership_new' %}">Create the first item.</a>{% endif %}</div></div>{% endfor %}
+</div>
+{% endblock %}

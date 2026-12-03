@@ -1,0 +1,19 @@
+{% extends "base_portal.html" %}{% load church %}
+{% block page_title %}{% if directive %}Edit leadership item{% else %}New leadership item{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><a class="back" href="{% if directive %}{% url 'events:leadership_detail' directive.pk %}{% else %}{% url 'events:leadership_center' %}{% endif %}">← Leadership center</a><span class="eyebrow">Pastor and elders</span><h1>{% if directive %}Edit leadership item{% else %}Create clear direction{% endif %}</h1><p class="muted">Drafts remain private to leadership. Publishing distributes the item to affected ministry leaders.</p></div></div>
+<form method="post" class="form-panel">{% csrf_token %}
+  <div class="panel"><div class="panel-head"><h3>Decision and authority</h3></div><div class="panel-body">
+    {{ form.non_field_errors }}
+    {% form_fields form "title" %}
+    <div class="form-row">{% form_fields form "kind,priority" %}</div>
+    {% form_fields form "summary,required_action" %}
+  </div></div>
+  <div class="panel"><div class="panel-head"><h3>Responsibility and distribution</h3></div><div class="panel-body">
+    <div class="form-row">{% form_fields form "owner,effective_date,due_date" %}</div>
+    {% form_fields form "affected_ministries,acknowledgement_required" %}
+    <p class="small muted">Leave all ministries unchecked to distribute this church-wide.</p>
+  </div></div>
+  <div class="form-actions"><button class="btn btn-primary" name="action" value="publish">Publish to recipients</button><button class="btn btn-ghost" name="action" value="draft">Save private draft</button><a class="btn btn-ghost" href="{% url 'events:leadership_center' %}">Cancel</a></div>
+</form>
+{% endblock %}

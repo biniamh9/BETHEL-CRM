@@ -7,9 +7,11 @@ from django.core.files.base import ContentFile
 from django.utils import timezone
 
 from core.image_processing import ImageProcessingError, optimize_image_upload, validate_image_upload
+from accounts.models import User
+from ministries.models import Ministry
 
 from .announcements import next_sunday
-from .models import AnnouncementSubmission, Event
+from .models import AnnouncementSubmission, DirectiveAcknowledgement, Event, LeadershipDirective
 
 
 class ChildEventRegistrationForm(forms.Form):
@@ -178,3 +180,50 @@ class AnnouncementSubmissionForm(forms.ModelForm):
         if target.weekday() != 6:
             raise forms.ValidationError("Choose a Sunday.")
         return target
+
+
+class LeadershipDirectiveForm(forms.ModelForm):
+    class Meta:
+        model = LeadershipDirective
+        fields = (
+            "title", "kind", "priority", "summary", "required_action", "affected_ministries",
+            "owner", "effective_date", "due_date", "acknowledgement_required",
+        )
+        widgets = {
+            "summary": forms.Textarea(attrs={"rows": 5}),
+            "required_action": forms.Textarea(attrs={"rows": 4}),
+            "affected_ministries": forms.CheckboxSelectMultiple,
+            "effective_date": forms.DateInput(attrs={"type": "date"}),
+            "due_date": forms.DateInput(attrs={"type": "date"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["affected_ministries"].queryset = Ministry.objects.order_by("sort_order", "name")
+        self.fields["owner"].queryset = User.objects.filter(is_active=True).exclude(
+            role=User.Role.MEMBER, led_ministries__isnull=True
+        ).distinct().order_by("first_name", "last_name", "username")
+
+    def clean(self):
+        cleaned = super().clean()
+        effective = cleaned.get("effective_date")
+        due = cleaned.get("due_date")
+        if effective and due and due < effective:
+            self.add_error("due_date", "The due date must be on or after the effective date.")
+        return cleaned
+
+
+class DirectiveAcknowledgementForm(forms.ModelForm):
+    class Meta:
+        model = DirectiveAcknowledgement
+        fields = ("status", "note")
+        widgets = {"note": forms.Textarea(attrs={"rows": 3, "placeholder": "Optional progress note or question"})}
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("status") in {
+            DirectiveAcknowledgement.Status.CLARIFICATION,
+            DirectiveAcknowledgement.Status.UNABLE,
+        } and not (cleaned.get("note") or "").strip():
+            self.add_error("note", "Explain what clarification or support is needed.")
+        return cleaned

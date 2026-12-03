@@ -9,6 +9,7 @@ from django.contrib.auth.decorators import login_required
 from django.conf import settings
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
+from django.db.models import Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -21,8 +22,14 @@ from accounts.models import User
 from .announcements import (
     announcement_occurrences, digest_path, email_digest, email_submission_reminders, next_sunday,
 )
-from .forms import AnnouncementSubmissionForm, ChildEventRegistrationForm, EventForm
-from .models import AnnouncementSubmission, DigestAcknowledgement, Event, SundayAnnouncementDigest
+from .forms import (
+    AnnouncementSubmissionForm, ChildEventRegistrationForm, DirectiveAcknowledgementForm,
+    EventForm, LeadershipDirectiveForm,
+)
+from .models import (
+    AnnouncementSubmission, DigestAcknowledgement, DirectiveAcknowledgement, Event,
+    LeadershipDirective, SundayAnnouncementDigest,
+)
 
 
 def _ministry_filter(request):
@@ -449,6 +456,198 @@ def announcement_cron(request):
         digest.emailed_at = timezone.now()
         digest.save(update_fields=["emailed_at", "updated_at"])
     return HttpResponse(f"Digest {'created' if created else 'updated'}; email deliveries: {sent}")
+
+
+def _can_access_leadership_center(user):
+    return bool(
+        user.can_manage_announcements
+        or user.editable_ministries().exists()
+        or LeadershipDirective.objects.filter(owner=user).exists()
+    )
+
+
+def _visible_directives(user):
+    directives = LeadershipDirective.objects.select_related(
+        "owner", "created_by", "published_by"
+    ).prefetch_related("affected_ministries", "acknowledgements")
+    if user.can_manage_announcements:
+        return directives
+    return directives.filter(
+        Q(status__in=[LeadershipDirective.Status.PUBLISHED, LeadershipDirective.Status.COMPLETED])
+        & (
+            Q(owner=user) | Q(affected_ministries__leaders=user)
+            | Q(affected_ministries__isnull=True)
+        )
+    ).distinct()
+
+
+def _is_directive_recipient(user, directive):
+    if directive.owner_id == user.pk:
+        return True
+    ministries = directive.affected_ministries.all()
+    if ministries.exists():
+        return ministries.filter(leaders=user).exists()
+    return user.editable_ministries().exists()
+
+
+def _directive_recipients(directive):
+    ministries = directive.affected_ministries.all()
+    recipients = User.objects.filter(is_active=True, led_ministries__isnull=False)
+    if ministries.exists():
+        recipients = recipients.filter(led_ministries__in=ministries)
+    if directive.owner_id:
+        recipients = User.objects.filter(Q(pk=directive.owner_id) | Q(pk__in=recipients.values("pk")))
+    return recipients.distinct().order_by("first_name", "last_name", "username")
+
+
+@login_required
+def leadership_center(request):
+    if not _can_access_leadership_center(request.user):
+        raise PermissionDenied
+    directives = _visible_directives(request.user)
+    status = request.GET.get("status", "")
+    kind = request.GET.get("kind", "")
+    if status in LeadershipDirective.Status.values:
+        directives = directives.filter(status=status)
+    else:
+        status = ""
+    if kind in LeadershipDirective.Kind.values:
+        directives = directives.filter(kind=kind)
+    else:
+        kind = ""
+    today = timezone.localdate()
+    visible = _visible_directives(request.user)
+    if request.user.can_manage_announcements:
+        needs_response_count = sum(
+            _directive_recipients(item).exclude(
+                directive_acknowledgements__directive=item,
+            ).count()
+            for item in visible.filter(
+                status=LeadershipDirective.Status.PUBLISHED, acknowledgement_required=True,
+            )
+        )
+    else:
+        needs_response_count = visible.filter(
+            status=LeadershipDirective.Status.PUBLISHED, acknowledgement_required=True,
+        ).exclude(acknowledgements__user=request.user).count()
+    return render(request, "events/leadership_center.html", {
+        "directives": directives[:100], "status_filter": status, "kind_filter": kind,
+        "statuses": LeadershipDirective.Status.choices, "kinds": LeadershipDirective.Kind.choices,
+        "active_count": visible.filter(status=LeadershipDirective.Status.PUBLISHED).count(),
+        "draft_count": visible.filter(status=LeadershipDirective.Status.DRAFT).count(),
+        "overdue_count": visible.filter(
+            status=LeadershipDirective.Status.PUBLISHED, due_date__lt=today,
+        ).count(),
+        "needs_response_count": needs_response_count,
+    })
+
+
+@login_required
+def leadership_directive_edit(request, pk=None):
+    _require_announcement_manager(request)
+    directive = get_object_or_404(LeadershipDirective, pk=pk) if pk else None
+    form = LeadershipDirectiveForm(request.POST or None, instance=directive)
+    if request.method == "POST" and form.is_valid():
+        item = form.save(commit=False)
+        if not item.pk:
+            item.created_by = request.user
+        action = request.POST.get("action", "draft")
+        if action == "publish":
+            item.status = LeadershipDirective.Status.PUBLISHED
+            item.published_by = request.user
+            item.published_at = timezone.now()
+            item.completed_at = None
+        else:
+            item.status = LeadershipDirective.Status.DRAFT
+            item.published_by = None
+            item.published_at = None
+            item.completed_at = None
+        item.save()
+        form.save_m2m()
+        item.acknowledgements.all().delete()
+        if action == "publish":
+            messages.success(request, "The leadership item is now active and visible to its recipients.")
+        else:
+            messages.success(request, "Leadership draft saved. It is not visible to ministry recipients yet.")
+        return redirect("events:leadership_detail", pk=item.pk)
+    return render(request, "events/leadership_form.html", {"form": form, "directive": directive})
+
+
+@login_required
+def leadership_directive_detail(request, pk):
+    if not _can_access_leadership_center(request.user):
+        raise PermissionDenied
+    directive = get_object_or_404(_visible_directives(request.user), pk=pk)
+    acknowledgement = directive.acknowledgements.filter(user=request.user).first()
+    can_acknowledge = bool(
+        directive.status == LeadershipDirective.Status.PUBLISHED
+        and directive.acknowledgement_required
+        and _is_directive_recipient(request.user, directive)
+    )
+    acknowledgement_form = DirectiveAcknowledgementForm(instance=acknowledgement)
+    recipients = _directive_recipients(directive)
+    acknowledgements = {
+        item.user_id: item for item in directive.acknowledgements.select_related("user")
+    }
+    for recipient in recipients:
+        recipient.directive_acknowledgement = acknowledgements.get(recipient.pk)
+    return render(request, "events/leadership_detail.html", {
+        "directive": directive, "acknowledgement": acknowledgement,
+        "acknowledgement_form": acknowledgement_form, "can_acknowledge": can_acknowledge,
+        "recipients": recipients, "acknowledgement_count": len(acknowledgements),
+    })
+
+
+@login_required
+@require_POST
+def leadership_directive_acknowledge(request, pk):
+    directive = get_object_or_404(_visible_directives(request.user), pk=pk)
+    if (
+        directive.status != LeadershipDirective.Status.PUBLISHED
+        or not directive.acknowledgement_required
+        or not _is_directive_recipient(request.user, directive)
+    ):
+        raise PermissionDenied
+    acknowledgement = directive.acknowledgements.filter(user=request.user).first()
+    form = DirectiveAcknowledgementForm(request.POST, instance=acknowledgement)
+    if form.is_valid():
+        item = form.save(commit=False)
+        item.directive = directive
+        item.user = request.user
+        item.save()
+        messages.success(request, "Your response was recorded for leadership.")
+    else:
+        for errors in form.errors.values():
+            for error in errors:
+                messages.error(request, error)
+    return redirect("events:leadership_detail", pk=directive.pk)
+
+
+@login_required
+@require_POST
+def leadership_directive_status(request, pk):
+    _require_announcement_manager(request)
+    directive = get_object_or_404(LeadershipDirective, pk=pk)
+    action = request.POST.get("action")
+    if action == "complete":
+        directive.status = LeadershipDirective.Status.COMPLETED
+        directive.completed_at = timezone.now()
+        directive.save(update_fields=["status", "completed_at", "updated_at"])
+        messages.success(request, "The leadership item was marked completed.")
+    elif action == "archive":
+        directive.status = LeadershipDirective.Status.ARCHIVED
+        directive.save(update_fields=["status", "updated_at"])
+        messages.success(request, "The leadership item was archived.")
+    elif action == "reactivate":
+        directive.status = LeadershipDirective.Status.PUBLISHED
+        directive.completed_at = None
+        directive.published_by = request.user
+        directive.published_at = timezone.now()
+        directive.save(update_fields=[
+            "status", "completed_at", "published_by", "published_at", "updated_at",
+        ])
+        messages.success(request, "The leadership item is active again.")
+    return redirect("events:leadership_detail", pk=directive.pk)
 
 
 def public_events(request):

@@ -10,7 +10,10 @@ from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from events.models import AnnouncementSubmission, DigestAcknowledgement, Event, SundayAnnouncementDigest
+from events.models import (
+    AnnouncementSubmission, DigestAcknowledgement, DirectiveAcknowledgement, Event,
+    LeadershipDirective, SundayAnnouncementDigest,
+)
 from fundraising.tests import SeededTestCase
 from ministries.models import GalleryAlbum, GalleryPhoto, Ministry
 from resources.models import Resource
@@ -633,3 +636,90 @@ class ResourceTest(SeededTestCase):
         User.objects.create_user("plain", "p@example.com", "Bethel-Test-2026")
         self.login("plain")
         self.assertEqual(self.client.get(reverse("resources:new")).status_code, 403)
+
+
+class LeadershipDecisionCenterTest(SeededTestCase):
+    def directive_data(self, ministry=None, **overrides):
+        data = {
+            "title": "Coordinate the annual family conference",
+            "kind": LeadershipDirective.Kind.DIRECTIVE,
+            "priority": LeadershipDirective.Priority.IMPORTANT,
+            "summary": "All participating ministries will use one approved schedule and communication plan.",
+            "required_action": "Confirm a ministry representative and submit the program by the due date.",
+            "effective_date": date.today().isoformat(),
+            "due_date": (date.today() + timedelta(days=14)).isoformat(),
+            "acknowledgement_required": "on",
+            "action": "publish",
+        }
+        if ministry:
+            data["affected_ministries"] = [ministry.pk]
+        data.update(overrides)
+        return data
+
+    def test_elder_publishes_to_affected_ministry_and_leader_acknowledges(self):
+        choir = Ministry.objects.get(name="Choir Ministry")
+        self.login("dawit")
+        response = self.client.post(
+            reverse("events:leadership_new"), self.directive_data(choir)
+        )
+        directive = LeadershipDirective.objects.get(title__startswith="Coordinate")
+        self.assertRedirects(response, reverse("events:leadership_detail", args=[directive.pk]))
+        self.assertEqual(directive.status, LeadershipDirective.Status.PUBLISHED)
+        self.assertEqual(directive.published_by.username, "dawit")
+        self.assertEqual(list(directive.affected_ministries.all()), [choir])
+
+        self.login("kibrom")
+        center = self.client.get(reverse("events:leadership_center"))
+        self.assertContains(center, directive.title)
+        detail = self.client.get(reverse("events:leadership_detail", args=[directive.pk]))
+        self.assertContains(detail, "Your acknowledgement")
+        acknowledged = self.client.post(
+            reverse("events:leadership_acknowledge", args=[directive.pk]),
+            {"status": DirectiveAcknowledgement.Status.STARTED, "note": "Choir representative assigned."},
+        )
+        self.assertRedirects(acknowledged, reverse("events:leadership_detail", args=[directive.pk]))
+        record = directive.acknowledgements.get(user__username="kibrom")
+        self.assertEqual(record.status, DirectiveAcknowledgement.Status.STARTED)
+
+        self.login("biniam")
+        self.assertNotContains(self.client.get(reverse("events:leadership_center")), directive.title)
+        self.assertEqual(
+            self.client.get(reverse("events:leadership_detail", args=[directive.pk])).status_code, 404
+        )
+
+    def test_drafts_are_leadership_only_and_leaders_cannot_issue_directives(self):
+        choir = Ministry.objects.get(name="Choir Ministry")
+        self.login("girmay")
+        self.client.post(
+            reverse("events:leadership_new"),
+            self.directive_data(choir, title="Private council draft", action="draft"),
+        )
+        draft = LeadershipDirective.objects.get(title="Private council draft")
+        self.assertEqual(draft.status, LeadershipDirective.Status.DRAFT)
+
+        self.login("kibrom")
+        self.assertNotContains(self.client.get(reverse("events:leadership_center")), draft.title)
+        self.assertEqual(self.client.get(reverse("events:leadership_new")).status_code, 403)
+
+    def test_clarification_requires_note_and_plain_member_has_no_access(self):
+        from accounts.models import User
+
+        choir = Ministry.objects.get(name="Choir Ministry")
+        directive = LeadershipDirective.objects.create(
+            title="Confirm rehearsal access", summary="Use the approved facility schedule.",
+            status=LeadershipDirective.Status.PUBLISHED, effective_date=date.today(),
+            acknowledgement_required=True,
+        )
+        directive.affected_ministries.add(choir)
+        self.login("kibrom")
+        response = self.client.post(
+            reverse("events:leadership_acknowledge", args=[directive.pk]),
+            {"status": DirectiveAcknowledgement.Status.CLARIFICATION, "note": ""},
+            follow=True,
+        )
+        self.assertContains(response, "Explain what clarification or support is needed")
+        self.assertFalse(directive.acknowledgements.exists())
+
+        User.objects.create_user("leadership-plain", password="Bethel-Test-2026")
+        self.login("leadership-plain")
+        self.assertEqual(self.client.get(reverse("events:leadership_center")).status_code, 403)

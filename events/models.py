@@ -328,3 +328,104 @@ class DigestAcknowledgement(models.Model):
 
     def __str__(self):
         return f"{self.elder} reviewed {self.digest.sunday_date}"
+
+
+class LeadershipDirective(models.Model):
+    """An authoritative, traceable instruction issued by the pastor or elders."""
+
+    class Kind(models.TextChoices):
+        DIRECTIVE = "directive", "Leadership directive"
+        POLICY = "policy", "Policy"
+        ACTION = "action", "Action item"
+        ANNOUNCEMENT = "announcement", "Information / announcement"
+        DISCUSSION = "discussion", "Discussion item — not yet a decision"
+        URGENT = "urgent", "Urgent notice"
+
+    class Priority(models.TextChoices):
+        NORMAL = "normal", "Normal"
+        IMPORTANT = "important", "Important"
+        URGENT = "urgent", "Urgent"
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        PUBLISHED = "published", "Active"
+        COMPLETED = "completed", "Completed"
+        ARCHIVED = "archived", "Archived"
+
+    title = models.CharField(max_length=180)
+    kind = models.CharField(max_length=16, choices=Kind.choices, default=Kind.DIRECTIVE)
+    priority = models.CharField(max_length=12, choices=Priority.choices, default=Priority.NORMAL)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT, db_index=True)
+    summary = models.TextField(help_text="State the approved decision or information clearly.")
+    required_action = models.TextField(
+        blank=True, help_text="What recipients must do. Leave blank when no action is required."
+    )
+    affected_ministries = models.ManyToManyField(
+        "ministries.Ministry", blank=True, related_name="leadership_directives",
+        help_text="Leave empty when this applies to every ministry.",
+    )
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="owned_leadership_directives", help_text="One person accountable for coordinating completion.",
+    )
+    effective_date = models.DateField(default=date.today)
+    due_date = models.DateField(null=True, blank=True)
+    acknowledgement_required = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="created_leadership_directives"
+    )
+    published_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="published_leadership_directives",
+    )
+    published_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-priority", "due_date", "-created_at"]
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def is_overdue(self):
+        return bool(
+            self.due_date and self.due_date < timezone.localdate()
+            and self.status == self.Status.PUBLISHED
+        )
+
+    @property
+    def scope_label(self):
+        names = list(self.affected_ministries.values_list("name", flat=True))
+        return ", ".join(names) if names else "All ministries"
+
+
+class DirectiveAcknowledgement(models.Model):
+    class Status(models.TextChoices):
+        ACKNOWLEDGED = "acknowledged", "Acknowledged"
+        STARTED = "started", "Implementation started"
+        COMPLETED = "completed", "Completed"
+        CLARIFICATION = "clarification", "Need clarification"
+        UNABLE = "unable", "Unable to implement"
+
+    directive = models.ForeignKey(
+        LeadershipDirective, on_delete=models.CASCADE, related_name="acknowledgements"
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="directive_acknowledgements"
+    )
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.ACKNOWLEDGED)
+    note = models.TextField(blank=True, help_text="Add context when asking for clarification or reporting a blocker.")
+    acknowledged_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["updated_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["directive", "user"], name="unique_directive_user_ack")
+        ]
+
+    def __str__(self):
+        return f"{self.user} — {self.directive}: {self.get_status_display()}"
