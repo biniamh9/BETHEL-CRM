@@ -1,0 +1,14 @@
+{% extends "base_portal.html" %}
+{% block page_title %}Remove {{ member.display_name }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><a class="back" href="{% url 'accounts:member_edit' member.pk %}">← Back to member record</a><span class="eyebrow">Administrator action</span><h1>Remove membership record</h1><p class="muted">Review this carefully before continuing.</p></div></div>
+<div class="panel" style="max-width:760px">
+  <div class="panel-head"><h2>{{ member.display_name }}</h2><code>{{ member.member_number }}</code></div>
+  <div class="panel-body">
+    <div class="privacy-note"><strong>This cannot be undone</strong><p>The private membership record, member card, portrait, and administrative notes will be permanently removed.</p></div>
+    {% if member.user %}<p><strong>The linked portal login will not be deleted.</strong> {{ member.user }} can continue signing in, but their membership card will no longer be available.</p>{% endif %}
+    <p>If this person may return, consider changing their membership status to <strong>Inactive</strong> instead of removing the record.</p>
+  </div>
+  <form method="post" class="form-actions">{% csrf_token %}<button class="btn btn-danger">Yes, remove member record</button><a class="btn btn-ghost" href="{% url 'accounts:member_edit' member.pk %}">Cancel</a></form>
+</div>
+{% endblock %}

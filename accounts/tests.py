@@ -40,6 +40,22 @@ class ChurchMemberCardTests(TestCase):
         other = ChurchMember.objects.create(first_name="Private", last_name="Person")
         self.assertEqual(self.client.get(reverse("accounts:member_card", args=[other.pk])).status_code, 403)
 
+    def test_admin_can_remove_member_record_without_deleting_linked_login(self):
+        self.client.force_login(self.admin)
+        confirm_url = reverse("accounts:member_delete", args=[self.member.pk])
+        self.assertContains(self.client.get(confirm_url), "Remove membership record")
+        response = self.client.post(confirm_url)
+        self.assertRedirects(response, reverse("accounts:member_list"))
+        self.assertFalse(ChurchMember.objects.filter(pk=self.member.pk).exists())
+        self.assertTrue(User.objects.filter(pk=self.member_user.pk).exists())
+
+    def test_non_admin_cannot_remove_member_record(self):
+        self.client.force_login(self.member_user)
+        delete_url = reverse("accounts:member_delete", args=[self.member.pk])
+        self.assertEqual(self.client.get(delete_url).status_code, 403)
+        self.assertEqual(self.client.post(delete_url).status_code, 403)
+        self.assertTrue(ChurchMember.objects.filter(pk=self.member.pk).exists())
+
     def test_wallet_download_is_graceful_until_apple_signing_is_configured(self):
         self.client.force_login(self.member_user)
         response = self.client.get(reverse("accounts:member_wallet_pass", args=[self.member.pk]))

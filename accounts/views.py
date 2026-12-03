@@ -133,6 +133,21 @@ def member_edit(request, pk=None):
     return render(request, "accounts/member_form.html", {"form": form, "member": member if member.pk else None})
 
 
+@admin_required
+def member_delete(request, pk):
+    member = get_object_or_404(ChurchMember.objects.select_related("user"), pk=pk)
+    if request.method == "POST":
+        display_name = member.display_name
+        linked_login = member.user_id is not None
+        member.delete()
+        message = f"Removed the membership record for {display_name}."
+        if linked_login:
+            message += " Their portal login was preserved."
+        messages.success(request, message)
+        return redirect("accounts:member_list")
+    return render(request, "accounts/member_confirm_delete.html", {"member": member})
+
+
 def _authorized_member(request, pk):
     member = get_object_or_404(ChurchMember.objects.select_related("user"), pk=pk)
     if not request.user.can_manage_users and member.user_id != request.user.pk:

@@ -1,7 +1,7 @@
 {% extends "base_portal.html" %}{% load church %}
 {% block page_title %}{% if member %}Manage {{ member.display_name }}{% else %}Add member{% endif %}{% endblock %}
 {% block content %}
-<div class="page-head"><div><a class="back" href="{% url 'accounts:member_list' %}">← Member database</a><span class="eyebrow">Private membership record</span><h1>{% if member %}Manage {{ member.display_name }}{% else %}Add a member{% endif %}</h1><p class="muted">Only church administrators can view personal details and private notes.</p></div>{% if member %}<a class="btn btn-ghost btn-sm" href="{% url 'accounts:member_card' member.pk %}">View member card</a>{% endif %}</div>
+<div class="page-head"><div><a class="back" href="{% url 'accounts:member_list' %}">← Member database</a><span class="eyebrow">Private membership record</span><h1>{% if member %}Manage {{ member.display_name }}{% else %}Add a member{% endif %}</h1><p class="muted">Only church administrators can view personal details and private notes.</p></div>{% if member %}<div class="actions"><a class="btn btn-ghost btn-sm" href="{% url 'accounts:member_card' member.pk %}">View member card</a><a class="btn btn-danger btn-sm" href="{% url 'accounts:member_delete' member.pk %}">Remove member</a></div>{% endif %}</div>
 <form method="post" enctype="multipart/form-data" class="panel member-form">{% csrf_token %}
   <div class="panel-head"><h2>Identity and card</h2>{% if member %}<code>{{ member.member_number }}</code>{% endif %}</div>
   <div class="panel-body">

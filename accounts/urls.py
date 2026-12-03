@@ -54,6 +54,7 @@ urlpatterns = [
     path("members/", views.member_list, name="member_list"),
     path("members/new/", views.member_edit, name="member_new"),
     path("members/<int:pk>/edit/", views.member_edit, name="member_edit"),
+    path("members/<int:pk>/remove/", views.member_delete, name="member_delete"),
     path("members/<int:pk>/card/", views.member_card, name="member_card"),
     path("members/<int:pk>/photo/", views.member_photo, name="member_photo"),
     path("members/<int:pk>/wallet/", views.member_wallet_pass, name="member_wallet_pass"),
