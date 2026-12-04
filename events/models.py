@@ -61,6 +61,10 @@ class Event(models.Model):
     all_day = models.BooleanField(default=False)
     location = models.CharField(max_length=200, blank=True)
     description = models.TextField(blank=True)
+    program_schedule = models.TextField(
+        "Program itinerary", blank=True,
+        help_text="One item per line: time | program | responsible team or person.",
+    )
     livestream_url = models.URLField(
         "YouTube or livestream link",
         blank=True,
@@ -144,6 +148,19 @@ class Event(models.Model):
     @property
     def announcement_summary(self):
         return " ".join((self.announcement_text or self.public_summary or self.title).split())
+
+    @property
+    def program_items(self):
+        items = []
+        for line in (self.program_schedule or "").splitlines():
+            columns = [column.strip().strip("*") for column in re.split(r"\t|\s*\|\s*", line) if column.strip()]
+            if len(columns) >= 2:
+                items.append({
+                    "time": columns[0],
+                    "program": columns[1],
+                    "responsible": " | ".join(columns[2:]) if len(columns) > 2 else "",
+                })
+        return items
 
     def should_announce_on(self, sunday):
         if not self.include_in_announcements:

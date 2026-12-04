@@ -77,9 +77,13 @@ class EventForm(forms.ModelForm):
 
     class Meta:
         model = Event
-        fields = ("title", "kind", "ministry", "all_day", "location", "description", "livestream_url", "meeting_url", "banner", "banner_url", "repeat", "repeat_until", "is_public", "rsvp_enabled", "rsvp_deadline", "include_in_announcements", "announcement_text", "announcement_start", "announcement_end")
+        fields = ("title", "kind", "ministry", "all_day", "location", "description", "program_schedule", "livestream_url", "meeting_url", "banner", "banner_url", "repeat", "repeat_until", "is_public", "rsvp_enabled", "rsvp_deadline", "include_in_announcements", "announcement_text", "announcement_start", "announcement_end")
         widgets = {
             "description": forms.Textarea(attrs={"rows": 4}),
+            "program_schedule": forms.Textarea(attrs={
+                "rows": 8,
+                "placeholder": "6:00 – 6:10 PM | Opening Prayer | Pastor",
+            }),
             "announcement_text": forms.Textarea(attrs={"rows": 3}),
             "announcement_start": forms.DateInput(attrs={"type": "date"}),
             "announcement_end": forms.DateInput(attrs={"type": "date"}),
@@ -88,7 +92,7 @@ class EventForm(forms.ModelForm):
         }
 
     field_order = ("title", "kind", "ministry", "date", "start_time", "end_time", "end_date", "all_day",
-                   "location", "description", "livestream_url", "meeting_url", "banner", "flyer_upload", "banner_url", "repeat", "repeat_until", "is_public", "rsvp_enabled", "rsvp_deadline", "include_in_announcements", "announcement_text", "announcement_start", "announcement_end")
+                   "location", "description", "program_schedule", "livestream_url", "meeting_url", "banner", "flyer_upload", "banner_url", "repeat", "repeat_until", "is_public", "rsvp_enabled", "rsvp_deadline", "include_in_announcements", "announcement_text", "announcement_start", "announcement_end")
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)

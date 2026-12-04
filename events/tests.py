@@ -761,6 +761,18 @@ class EventRSVPTest(SeededTestCase):
         self.assertEqual(rsvp.email, "meri@example.com")
         self.assertEqual(rsvp.party_size, 3)
 
+    def test_public_event_renders_structured_program_itinerary(self):
+        self.event.program_schedule = (
+            "6:00 – 6:10 PM | Opening Prayer & Christmas Blessing | Pastor\n"
+            "6:10 – 6:15 PM | Welcoming Guests & Introduction | MC"
+        )
+        self.event.save(update_fields=["program_schedule"])
+        detail = self.client.get(reverse("events:public_detail", args=[self.event.pk]))
+        self.assertContains(detail, "Event itinerary")
+        self.assertContains(detail, "Opening Prayer &amp; Christmas Blessing")
+        self.assertContains(detail, "6:00 – 6:10 PM")
+        self.assertContains(detail, "Pastor")
+
     def test_same_email_updates_instead_of_duplicating(self):
         url = reverse("events:public_rsvp", args=[self.event.pk])
         self.client.post(url, self.rsvp_data())

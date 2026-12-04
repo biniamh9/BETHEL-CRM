@@ -23,6 +23,7 @@
       <tr><td class="muted">Added by</td><td>{{ event.created_by|default:"—" }}</td></tr>
     </tbody></table>
     {% if event.description %}<div style="margin-top:16px">{{ event.description|urlize|linebreaks }}</div>{% endif %}
+    {% if event.program_items %}<div style="margin-top:24px"><h3>Program itinerary</h3><div class="table-wrap"><table><thead><tr><th>Time</th><th>Program</th><th>Responsible</th></tr></thead><tbody>{% for item in event.program_items %}<tr><td>{{ item.time }}</td><td>{{ item.program }}</td><td>{{ item.responsible|default:"—" }}</td></tr>{% endfor %}</tbody></table></div></div>{% endif %}
   </div></div>
   {% if event.repeat != 'none' %}
   <div class="panel"><div class="panel-head"><h3>Next dates</h3></div>
