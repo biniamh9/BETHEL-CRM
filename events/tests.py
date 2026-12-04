@@ -752,7 +752,8 @@ class EventRSVPTest(SeededTestCase):
 
     def test_public_event_shows_rsvp_and_submission_creates_response(self):
         detail = self.client.get(reverse("events:public_detail", args=[self.event.pk]))
-        self.assertContains(detail, "RSVP now")
+        self.assertContains(detail, "Reserve your place")
+        self.assertContains(detail, "Yes, I’ll be there")
         response = self.client.post(
             reverse("events:public_rsvp", args=[self.event.pk]), self.rsvp_data()
         )
