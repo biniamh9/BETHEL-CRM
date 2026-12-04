@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from events.models import (
-    AnnouncementSubmission, DigestAcknowledgement, DirectiveAcknowledgement, Event,
+    AnnouncementSubmission, DigestAcknowledgement, DirectiveAcknowledgement, Event, EventRSVP,
     LeadershipDirective, SundayAnnouncementDigest,
 )
 from fundraising.tests import SeededTestCase
@@ -723,3 +723,83 @@ class LeadershipDecisionCenterTest(SeededTestCase):
         User.objects.create_user("leadership-plain", password="Bethel-Test-2026")
         self.login("leadership-plain")
         self.assertEqual(self.client.get(reverse("events:leadership_center")).status_code, 403)
+
+
+class EventRSVPTest(SeededTestCase):
+    def setUp(self):
+        cache.clear()
+        self.event = Event.objects.create(
+            title="Christmas Night",
+            start=aware(date.today() + timedelta(days=20), 18),
+            location="Church sanctuary",
+            is_public=True,
+            rsvp_enabled=True,
+            rsvp_deadline=date.today() + timedelta(days=18),
+        )
+
+    def rsvp_data(self, **overrides):
+        data = {
+            "name": "Meri Habtom",
+            "email": "MERI@example.com",
+            "phone": "404-555-0100",
+            "attendance": EventRSVP.Attendance.GOING,
+            "party_size": "3",
+            "note": "We look forward to joining.",
+            "website": "",
+        }
+        data.update(overrides)
+        return data
+
+    def test_public_event_shows_rsvp_and_submission_creates_response(self):
+        detail = self.client.get(reverse("events:public_detail", args=[self.event.pk]))
+        self.assertContains(detail, "RSVP now")
+        response = self.client.post(
+            reverse("events:public_rsvp", args=[self.event.pk]), self.rsvp_data()
+        )
+        self.assertRedirects(response, reverse("events:public_detail", args=[self.event.pk]))
+        rsvp = EventRSVP.objects.get(event=self.event)
+        self.assertEqual(rsvp.email, "meri@example.com")
+        self.assertEqual(rsvp.party_size, 3)
+
+    def test_same_email_updates_instead_of_duplicating(self):
+        url = reverse("events:public_rsvp", args=[self.event.pk])
+        self.client.post(url, self.rsvp_data())
+        self.client.post(url, self.rsvp_data(
+            email="meri@example.com", attendance=EventRSVP.Attendance.MAYBE,
+            party_size="2", note="We will confirm soon.",
+        ))
+        self.assertEqual(EventRSVP.objects.filter(event=self.event).count(), 1)
+        rsvp = EventRSVP.objects.get(event=self.event)
+        self.assertEqual(rsvp.attendance, EventRSVP.Attendance.MAYBE)
+        self.assertEqual(rsvp.party_size, 2)
+
+    def test_closed_or_disabled_event_does_not_accept_rsvp(self):
+        self.event.rsvp_deadline = date.today() - timedelta(days=1)
+        self.event.save(update_fields=["rsvp_deadline"])
+        response = self.client.get(reverse("events:public_rsvp", args=[self.event.pk]))
+        self.assertRedirects(response, reverse("events:public_detail", args=[self.event.pk]))
+        self.assertFalse(EventRSVP.objects.exists())
+
+    def test_authorized_manager_sees_private_attendee_totals(self):
+        from accounts.models import User
+
+        admin = User.objects.get(username="abraham")
+        self.event.created_by = admin
+        self.event.save(update_fields=["created_by"])
+        EventRSVP.objects.create(
+            event=self.event, name="Family One", email="one@example.com", party_size=4,
+        )
+        EventRSVP.objects.create(
+            event=self.event, name="Family Two", email="two@example.com", party_size=2,
+            attendance=EventRSVP.Attendance.MAYBE,
+        )
+        self.login("abraham")
+        page = self.client.get(reverse("events:rsvp_list", args=[self.event.pk]))
+        self.assertContains(page, "4")
+        self.assertContains(page, "one@example.com")
+        self.assertContains(page, "Family Two")
+
+        self.login("biniam")
+        self.assertEqual(
+            self.client.get(reverse("events:rsvp_list", args=[self.event.pk])).status_code, 403
+        )

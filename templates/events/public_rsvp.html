@@ -1,0 +1,22 @@
+{% extends "base_public.html" %}{% load church %}
+{% block content %}
+<section class="form-page event-registration-page">
+  <div class="wrap form-page-grid">
+    <div>
+      <a class="back-link" href="{% url 'events:public_detail' event.pk %}">← Back to event</a>
+      <span class="eyebrow">You are invited</span>
+      <h1>RSVP for<br>{{ event.title }}</h1>
+      <p>{{ event.start|date:"l, F j, Y" }}{% if not event.all_day %} at {{ event.start|time:"g:i A" }}{% endif %}{% if event.location %}<br>{{ event.location }}{% endif %}</p>
+      {% if event.rsvp_deadline %}<p><strong>Please respond by {{ event.rsvp_deadline|date:"F j, Y" }}.</strong></p>{% endif %}
+      <div class="privacy-note"><strong>Your privacy</strong><p>Your contact details are visible only to authorized church event managers and are used to coordinate this event.</p></div>
+    </div>
+    <div class="card auth-card">
+      <form method="post">{% csrf_token %}
+        {% form_fields form "name,email,phone,attendance,party_size,note,website" %}
+        <button class="btn btn-primary btn-block">Send RSVP</button>
+      </form>
+      <p class="small muted center" style="margin:16px 0 0">Already responded? Use the same email to update your RSVP.</p>
+    </div>
+  </div>
+</section>
+{% endblock %}

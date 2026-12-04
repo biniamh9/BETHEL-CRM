@@ -7,6 +7,7 @@
     {% if event.livestream_link %}<a class="btn btn-primary btn-sm" href="{{ event.livestream_link }}" target="_blank" rel="noopener noreferrer">▶ Watch livestream</a>{% endif %}
     {% if event.meeting_link %}<a class="btn btn-primary btn-sm" href="{{ event.meeting_link }}" target="_blank" rel="noopener noreferrer">Join on Zoom ↗</a>{% endif %}
     <a class="btn btn-ghost btn-sm" href="{{ gcal }}" target="_blank" rel="noopener">Add to Google Calendar</a>
+    {% if can_edit and event.rsvp_enabled %}<a class="btn btn-primary btn-sm" href="{% url 'events:rsvp_list' event.pk %}">RSVPs ({{ rsvp_count }})</a>{% endif %}
     {% if can_edit %}<a class="btn btn-primary btn-sm" href="{% url 'events:edit' event.pk %}">Edit</a>{% endif %}
   </div>
 </div>
@@ -17,6 +18,7 @@
       {% if event.repeat != 'none' %}<tr><td class="muted">Repeats</td><td>{{ event.get_repeat_display }}{% if event.repeat_until %} until {{ event.repeat_until|date:"F j, Y" }}{% endif %}</td></tr>{% endif %}
       {% if event.location %}<tr><td class="muted">Where</td><td>{{ event.location }}</td></tr>{% endif %}
       <tr><td class="muted">Visibility</td><td>{% if event.is_public %}Public website and portal{% else %}Portal only{% endif %}</td></tr>
+      {% if event.rsvp_enabled %}<tr><td class="muted">RSVP</td><td>{% if event.accepting_rsvps %}Open{% else %}Closed{% endif %}{% if event.rsvp_deadline %} · deadline {{ event.rsvp_deadline|date:"F j, Y" }}{% endif %}</td></tr>{% endif %}
       <tr><td class="muted">Sunday announcements</td><td>{% if event.include_in_announcements %}Included{% if event.announcement_start %} from {{ event.announcement_start|date:"M j, Y" }}{% endif %}{% if event.announcement_end %} through {{ event.announcement_end|date:"M j, Y" }}{% endif %}{% else %}Not included{% endif %}</td></tr>
       <tr><td class="muted">Added by</td><td>{{ event.created_by|default:"—" }}</td></tr>
     </tbody></table>

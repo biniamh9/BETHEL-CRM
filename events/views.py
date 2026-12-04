@@ -9,7 +9,7 @@ from django.contrib.auth.decorators import login_required
 from django.conf import settings
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
-from django.db.models import Q
+from django.db.models import Q, Sum
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -24,10 +24,10 @@ from .announcements import (
 )
 from .forms import (
     AnnouncementSubmissionForm, ChildEventRegistrationForm, DirectiveAcknowledgementForm,
-    EventForm, LeadershipDirectiveForm,
+    EventForm, EventRSVPForm, LeadershipDirectiveForm,
 )
 from .models import (
-    AnnouncementSubmission, DigestAcknowledgement, DirectiveAcknowledgement, Event,
+    AnnouncementSubmission, DigestAcknowledgement, DirectiveAcknowledgement, Event, EventRSVP,
     LeadershipDirective, SundayAnnouncementDigest,
 )
 
@@ -149,6 +149,7 @@ def detail(request, pk):
     return render(request, "events/detail.html", {
         "event": event, "upcoming_dates": upcoming_dates, "can_edit": request.user.can_edit_event(event),
         "gcal": event.google_calendar_url(upcoming_dates[0] if upcoming_dates else None),
+        "rsvp_count": event.rsvps.exclude(attendance=EventRSVP.Attendance.NOT_GOING).count(),
     })
 
 
@@ -712,6 +713,62 @@ def public_event_registration(request, pk):
             return redirect("events:public_detail", pk=event.pk)
     return render(request, "events/public_registration.html", {
         "event": event, "form": form, "ministry": ministry,
+    })
+
+
+def public_event_rsvp(request, pk):
+    event = get_object_or_404(
+        Event.objects.select_related("ministry"), pk=pk, is_public=True,
+        rsvp_enabled=True, repeat=Event.Repeat.NONE,
+    )
+    if not event.accepting_rsvps:
+        messages.info(request, "RSVPs for this event are now closed.")
+        return redirect("events:public_detail", pk=event.pk)
+
+    form = EventRSVPForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "").split(",")[0].strip()
+        client = forwarded or request.META.get("REMOTE_ADDR", "unknown")
+        throttle_key = f"event-rsvp:{client}:{event.pk}"
+        attempts = cache.get(throttle_key, 0)
+        if attempts >= 8:
+            form.add_error(None, "Too many submissions. Please wait a few minutes and try again.")
+        else:
+            cache.set(throttle_key, attempts + 1, 600)
+            cleaned = form.cleaned_data
+            rsvp, created = EventRSVP.objects.update_or_create(
+                event=event, email=cleaned["email"],
+                defaults={
+                    "name": cleaned["name"].strip(),
+                    "phone": cleaned.get("phone", "").strip(),
+                    "attendance": cleaned["attendance"],
+                    "party_size": cleaned["party_size"],
+                    "note": cleaned.get("note", "").strip(),
+                },
+            )
+            if rsvp.attendance == EventRSVP.Attendance.NOT_GOING:
+                message = "Your RSVP has been updated. We are sorry you cannot join us."
+            else:
+                message = "RSVP received. We look forward to welcoming you!" if created else "Your RSVP has been updated."
+            messages.success(request, message)
+            return redirect("events:public_detail", pk=event.pk)
+    return render(request, "events/public_rsvp.html", {"event": event, "form": form})
+
+
+@login_required
+def rsvp_list(request, pk):
+    event = get_object_or_404(Event.objects.select_related("ministry"), pk=pk)
+    if not request.user.can_edit_event(event):
+        raise PermissionDenied
+    rsvps = event.rsvps.all()
+    going = rsvps.filter(attendance=EventRSVP.Attendance.GOING)
+    totals = going.aggregate(people=Sum("party_size"))
+    return render(request, "events/rsvp_list.html", {
+        "event": event,
+        "rsvps": rsvps,
+        "going_count": going.count(),
+        "maybe_count": rsvps.filter(attendance=EventRSVP.Attendance.MAYBE).count(),
+        "people_count": totals["people"] or 0,
     })
 
 

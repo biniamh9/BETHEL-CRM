@@ -1,0 +1,18 @@
+{% extends "base_portal.html" %}
+{% block page_title %}RSVPs · {{ event.title }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><a class="back-link" href="{% url 'events:detail' event.pk %}">← Event details</a><span class="eyebrow">Private attendee list</span><h1>{{ event.title }}</h1></div>
+</div>
+<div class="stats">
+  <div class="stat"><strong>{{ people_count }}</strong><span>People attending</span></div>
+  <div class="stat"><strong>{{ going_count }}</strong><span>Confirmed responses</span></div>
+  <div class="stat"><strong>{{ maybe_count }}</strong><span>Maybe</span></div>
+</div>
+<div class="panel"><div class="panel-head"><h3>Responses</h3><span class="small muted">Contact information is private.</span></div>
+  <div class="table-wrap"><table><thead><tr><th>Name</th><th>Response</th><th>Party</th><th>Contact</th><th>Message</th><th>Updated</th></tr></thead><tbody>
+    {% for rsvp in rsvps %}<tr><td><strong>{{ rsvp.name }}</strong></td><td>{{ rsvp.get_attendance_display }}</td><td>{{ rsvp.party_size }}</td><td><a href="mailto:{{ rsvp.email }}">{{ rsvp.email }}</a>{% if rsvp.phone %}<br><a href="tel:{{ rsvp.phone }}">{{ rsvp.phone }}</a>{% endif %}</td><td>{{ rsvp.note|default:"—"|linebreaksbr }}</td><td>{{ rsvp.updated_at|date:"M j, Y g:i A" }}</td></tr>
+    {% empty %}<tr><td colspan="6" class="empty">No RSVPs have been received yet.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+{% endblock %}

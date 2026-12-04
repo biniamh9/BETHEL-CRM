@@ -12,6 +12,7 @@ urlpatterns = [
     path("portal/events/new/", views.edit, name="new"),
     path("portal/events/<int:pk>/", views.detail, name="detail"),
     path("portal/events/<int:pk>/edit/", views.edit, name="edit"),
+    path("portal/events/<int:pk>/rsvps/", views.rsvp_list, name="rsvp_list"),
     path("portal/events/<int:pk>/delete/", views.delete, name="delete"),
     path("portal/announcements/", views.announcements, name="announcements"),
     path("portal/announcements/<str:sunday>/", views.announcements, name="announcements_date"),
@@ -29,5 +30,6 @@ urlpatterns = [
     path("events/", views.public_events, name="public"),
     path("events/<int:pk>/", views.public_event_detail, name="public_detail"),
     path("events/<int:pk>/register/", views.public_event_registration, name="public_register"),
+    path("events/<int:pk>/rsvp/", views.public_event_rsvp, name="public_rsvp"),
     path("events/<int:pk>/banner/", views.public_event_banner, name="public_banner"),
 ]

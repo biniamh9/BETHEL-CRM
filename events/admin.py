@@ -1,13 +1,20 @@
 from django.contrib import admin
 
-from .models import AnnouncementSubmission, DigestAcknowledgement, Event, SundayAnnouncementDigest
+from .models import AnnouncementSubmission, DigestAcknowledgement, Event, EventRSVP, SundayAnnouncementDigest
 
 
 @admin.register(Event)
 class EventAdmin(admin.ModelAdmin):
-    list_display = ("title", "start", "ministry", "kind", "repeat", "is_public", "include_in_announcements")
-    list_filter = ("kind", "repeat", "is_public", "include_in_announcements", "ministry")
+    list_display = ("title", "start", "ministry", "kind", "repeat", "is_public", "rsvp_enabled", "include_in_announcements")
+    list_filter = ("kind", "repeat", "is_public", "rsvp_enabled", "include_in_announcements", "ministry")
     search_fields = ("title", "location", "description")
+
+
+@admin.register(EventRSVP)
+class EventRSVPAdmin(admin.ModelAdmin):
+    list_display = ("name", "event", "attendance", "party_size", "email", "updated_at")
+    list_filter = ("attendance", "event")
+    search_fields = ("name", "email", "phone", "event__title")
 
 
 @admin.register(SundayAnnouncementDigest)

@@ -11,7 +11,7 @@ from accounts.models import User
 from ministries.models import Ministry
 
 from .announcements import next_sunday
-from .models import AnnouncementSubmission, DirectiveAcknowledgement, Event, LeadershipDirective
+from .models import AnnouncementSubmission, DirectiveAcknowledgement, Event, EventRSVP, LeadershipDirective
 
 
 class ChildEventRegistrationForm(forms.Form):
@@ -39,6 +39,27 @@ class ChildEventRegistrationForm(forms.Form):
         return ""
 
 
+class EventRSVPForm(forms.ModelForm):
+    website = forms.CharField(required=False, widget=forms.HiddenInput, label="Leave blank")
+
+    class Meta:
+        model = EventRSVP
+        fields = ("name", "email", "phone", "attendance", "party_size", "note")
+        widgets = {
+            "email": forms.EmailInput(attrs={"autocomplete": "email"}),
+            "phone": forms.TextInput(attrs={"autocomplete": "tel"}),
+            "note": forms.Textarea(attrs={"rows": 3}),
+        }
+
+    def clean_website(self):
+        if self.cleaned_data.get("website"):
+            raise forms.ValidationError("Unable to submit this form.")
+        return ""
+
+    def clean_email(self):
+        return self.cleaned_data["email"].strip().lower()
+
+
 class EventForm(forms.ModelForm):
     """Date and times are separate inputs (easier on phones); combined into start/end on save."""
 
@@ -56,17 +77,18 @@ class EventForm(forms.ModelForm):
 
     class Meta:
         model = Event
-        fields = ("title", "kind", "ministry", "all_day", "location", "description", "livestream_url", "meeting_url", "banner", "banner_url", "repeat", "repeat_until", "is_public", "include_in_announcements", "announcement_text", "announcement_start", "announcement_end")
+        fields = ("title", "kind", "ministry", "all_day", "location", "description", "livestream_url", "meeting_url", "banner", "banner_url", "repeat", "repeat_until", "is_public", "rsvp_enabled", "rsvp_deadline", "include_in_announcements", "announcement_text", "announcement_start", "announcement_end")
         widgets = {
             "description": forms.Textarea(attrs={"rows": 4}),
             "announcement_text": forms.Textarea(attrs={"rows": 3}),
             "announcement_start": forms.DateInput(attrs={"type": "date"}),
             "announcement_end": forms.DateInput(attrs={"type": "date"}),
             "repeat_until": forms.DateInput(attrs={"type": "date"}),
+            "rsvp_deadline": forms.DateInput(attrs={"type": "date"}),
         }
 
     field_order = ("title", "kind", "ministry", "date", "start_time", "end_time", "end_date", "all_day",
-                   "location", "description", "livestream_url", "meeting_url", "banner", "flyer_upload", "banner_url", "repeat", "repeat_until", "is_public", "include_in_announcements", "announcement_text", "announcement_start", "announcement_end")
+                   "location", "description", "livestream_url", "meeting_url", "banner", "flyer_upload", "banner_url", "repeat", "repeat_until", "is_public", "rsvp_enabled", "rsvp_deadline", "include_in_announcements", "announcement_text", "announcement_start", "announcement_end")
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -151,6 +173,12 @@ class EventForm(forms.ModelForm):
             self.add_error("end_date", "Repeating events can't run longer than a week.")
         if data.get("repeat_until") and data["repeat_until"] < d:
             self.add_error("repeat_until", "Must be on or after the first date.")
+        if data.get("rsvp_enabled") and not data.get("is_public"):
+            self.add_error("is_public", "Make this event public before enabling public RSVPs.")
+        if data.get("rsvp_enabled") and data.get("repeat") != Event.Repeat.NONE:
+            self.add_error("rsvp_enabled", "RSVPs are available for one-time events only.")
+        if data.get("rsvp_deadline") and data["rsvp_deadline"] > d:
+            self.add_error("rsvp_deadline", "The RSVP deadline cannot be after the event date.")
         if data.get("announcement_start") and data.get("announcement_end") and data["announcement_end"] < data["announcement_start"]:
             self.add_error("announcement_end", "The announcement end date must be on or after its start date.")
         self.instance.start, self.instance.end = start, end

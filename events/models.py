@@ -5,7 +5,7 @@ from datetime import date, datetime, time, timedelta
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import FileExtensionValidator
+from django.core.validators import FileExtensionValidator, MaxValueValidator, MinValueValidator
 from django.db import models
 from django.urls import reverse
 from django.utils import timezone
@@ -85,6 +85,14 @@ class Event(models.Model):
     repeat = models.CharField(max_length=10, choices=Repeat.choices, default=Repeat.NONE)
     repeat_until = models.DateField(null=True, blank=True, help_text="Last date it repeats. Leave empty to repeat indefinitely.")
     is_public = models.BooleanField("Show on the public website", default=False, help_text="Visitors will see it on the Events page and home page.")
+    rsvp_enabled = models.BooleanField(
+        "Accept public RSVPs", default=False,
+        help_text="Adds an RSVP button to this event. Best for one-time events such as Christmas Night.",
+    )
+    rsvp_deadline = models.DateField(
+        null=True, blank=True,
+        help_text="Optional. RSVPs close after this date. Leave empty to close when the event begins.",
+    )
     include_in_announcements = models.BooleanField(
         "Include in Sunday announcements", default=True,
         help_text="Adds this event to the elders’ weekly announcement sheet while it is upcoming.",
@@ -157,6 +165,15 @@ class Event(models.Model):
             raise ValidationError({"banner": "Event images must be 4 MB or smaller."})
 
     @property
+    def accepting_rsvps(self):
+        today = timezone.localdate()
+        return (
+            self.is_public and self.rsvp_enabled and self.repeat == self.Repeat.NONE
+            and self.start.date() >= today
+            and (not self.rsvp_deadline or self.rsvp_deadline >= today)
+        )
+
+    @property
     def banner_image_url(self):
         if self.banner:
             try:
@@ -207,6 +224,7 @@ class Event(models.Model):
                 y, m = (y + 1, 1) if m == 12 else (y, m + 1)
         return out
 
+
     @classmethod
     def occurrences_between(cls, first: date, last: date, queryset=None):
         qs = (queryset if queryset is not None else cls.objects.all()).select_related("ministry")
@@ -232,6 +250,36 @@ class Event(models.Model):
             "details": self.description, "location": self.location, "ctz": settings.TIME_ZONE,
         }
         return "https://calendar.google.com/calendar/render?" + urlencode(params)
+
+
+class EventRSVP(models.Model):
+    class Attendance(models.TextChoices):
+        GOING = "going", "Yes, we plan to attend"
+        MAYBE = "maybe", "Maybe — please keep us informed"
+        NOT_GOING = "not_going", "No longer attending"
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="rsvps")
+    name = models.CharField("Your name", max_length=160)
+    email = models.EmailField()
+    phone = models.CharField(max_length=30, blank=True)
+    attendance = models.CharField(max_length=12, choices=Attendance.choices, default=Attendance.GOING)
+    party_size = models.PositiveSmallIntegerField(
+        "Number attending", default=1,
+        validators=[MinValueValidator(1), MaxValueValidator(20)],
+        help_text="Include yourself and everyone attending with you.",
+    )
+    note = models.TextField("Message (optional)", blank=True, max_length=1000)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["attendance", "name"]
+        constraints = [
+            models.UniqueConstraint(fields=["event", "email"], name="unique_event_rsvp_email"),
+        ]
+
+    def __str__(self):
+        return f"{self.name} — {self.event}"
 
 
 class SundayAnnouncementDigest(models.Model):
