@@ -656,6 +656,8 @@ def child_roster_import(request, slug):
             form.add_error("roster", str(exc))
         else:
             created = updated = 0
+            default_grade = form.cleaned_data["default_grade"]
+            replace_existing_grade = form.cleaned_data["update_existing_grade"]
             with transaction.atomic():
                 for row in rows:
                     existing = ministry.child_profiles.filter(
@@ -664,12 +666,20 @@ def child_roster_import(request, slug):
                         birth_day=row["birth_day"],
                     ).first()
                     if existing:
+                        changed_fields = []
                         if row["birth_date"] and not existing.birth_date:
                             existing.birth_date = row["birth_date"]
-                            existing.save(update_fields=("birth_date", "birth_month", "birth_day", "updated_at"))
+                            changed_fields.extend(("birth_date", "birth_month", "birth_day"))
+                        if replace_existing_grade and existing.grade != default_grade:
+                            existing.grade = default_grade
+                            changed_fields.append("grade")
+                        if changed_fields:
+                            existing.save(update_fields=tuple(dict.fromkeys((*changed_fields, "updated_at"))))
                         updated += 1
                     else:
-                        ChildProfile.objects.create(ministry=ministry, created_by=request.user, **row)
+                        ChildProfile.objects.create(
+                            ministry=ministry, created_by=request.user, grade=default_grade, **row,
+                        )
                         created += 1
             messages.success(request, f"Roster import complete: {created} added and {updated} already present or updated.")
             return redirect("ministries:child_list", slug=ministry.slug)

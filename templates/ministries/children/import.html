@@ -1,7 +1,7 @@
 {% extends "base_portal.html" %}
 {% block page_title %}Import Youth Roster{% endblock %}
 {% block content %}
-<div class="page-head"><div><span class="eyebrow">Private Kids &amp; Youth records</span><h1>Import youth roster</h1><p class="muted">Paste names and birthdays from a spreadsheet. You can add photos, grades, contacts, and consent details to each private profile later.</p></div><a class="btn btn-ghost" href="{% url 'ministries:child_list' ministry.slug %}">Back to roster</a></div>
+<div class="page-head"><div><span class="eyebrow">Private Kids &amp; Youth records</span><h1>Import youth roster</h1><p class="muted">Choose one classification for the batch, then paste names and birthdays. Reuse the same roster with the correction option to update records already imported.</p></div><a class="btn btn-ghost" href="{% url 'ministries:child_list' ministry.slug %}">Back to roster</a></div>
 <div class="privacy-note"><b>Private information</b><p>This import is available only to authorized ministry leaders and church administrators. Records are never published automatically.</p></div>
 <div class="panel form-panel"><div class="panel-body">
   <form method="post" novalidate>{% csrf_token %}

@@ -350,6 +350,7 @@ class ChildProfile(models.Model):
         G10 = "10", "10th grade"
         G11 = "11", "11th grade"
         G12 = "12", "12th grade"
+        YOUTH = "youth", "Youth — high school and above"
         GRADUATED = "graduated", "Graduated"
 
     ministry = models.ForeignKey(Ministry, on_delete=models.PROTECT, related_name="child_profiles")
@@ -427,7 +428,7 @@ class ChildProfile(models.Model):
             return "3rd–5th grade"
         if self.grade in {self.Grade.G6, self.Grade.G7, self.Grade.G8}:
             return "Middle school (6th–8th)"
-        return "Youth Ministry / high school"
+        return "Youth Ministry — high school & above"
 
     def get_image_url(self):
         return reverse("ministries:child_image", args=[self.pk])

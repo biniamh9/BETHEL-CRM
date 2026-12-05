@@ -753,11 +753,13 @@ class ChildYouthRecordsTests(TestCase):
         roster = "No\tFull Name\tDOB\n1\tExample Youth\t04/26/2009\n2\tFuture Member\tApril 7"
         response = self.client.post(
             reverse("ministries:child_roster_import", args=[self.ministry.slug]),
-            {"roster": roster},
+            {"roster": roster, "default_grade": ChildProfile.Grade.YOUTH},
         )
         self.assertRedirects(response, reverse("ministries:child_list", args=[self.ministry.slug]))
         full = ChildProfile.objects.get(first_name="Example")
         self.assertEqual(full.birth_date, date(2009, 4, 26))
+        self.assertEqual(full.grade, ChildProfile.Grade.YOUTH)
+        self.assertEqual(full.ministry_group, "Youth Ministry — high school & above")
         self.assertEqual(full.birthday_label, "April 26, 2009")
         partial = ChildProfile.objects.get(first_name="Future")
         self.assertIsNone(partial.birth_date)
@@ -769,10 +771,15 @@ class ChildYouthRecordsTests(TestCase):
         self.client.force_login(self.leader)
         url = reverse("ministries:child_roster_import", args=[self.ministry.slug])
         roster = "1\tLeap Member\tFebuary 29"
-        self.client.post(url, {"roster": roster})
-        self.client.post(url, {"roster": roster})
+        self.client.post(url, {"roster": roster, "default_grade": ChildProfile.Grade.G6})
+        self.client.post(url, {
+            "roster": roster, "default_grade": ChildProfile.Grade.YOUTH,
+            "update_existing_grade": "on",
+        })
         self.assertEqual(ChildProfile.objects.count(), 1)
-        self.assertEqual(ChildProfile.objects.get().birthday_label, "February 29")
+        profile = ChildProfile.objects.get()
+        self.assertEqual(profile.birthday_label, "February 29")
+        self.assertEqual(profile.grade, ChildProfile.Grade.YOUTH)
 
     def test_invalid_child_profile_shows_actionable_errors(self):
         self.client.force_login(self.leader)

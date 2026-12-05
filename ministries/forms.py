@@ -350,6 +350,17 @@ class ChildProfileForm(forms.ModelForm):
 
 
 class YouthRosterImportForm(forms.Form):
+    default_grade = forms.ChoiceField(
+        label="Classification for this import",
+        choices=ChildProfile.Grade.choices,
+        initial=ChildProfile.Grade.YOUTH,
+        help_text="Applied to every new profile in this import. Choose Youth — high school and above for this roster.",
+    )
+    update_existing_grade = forms.BooleanField(
+        required=False,
+        label="Also replace the grade/classification on matching existing profiles",
+        help_text="Select this when correcting a roster that was imported with the wrong grade.",
+    )
     roster = forms.CharField(
         label="Youth roster",
         widget=forms.Textarea(attrs={"rows": 18, "placeholder": "No\tFull Name\tDOB\n1\tExample Name\tApril 7"}),
