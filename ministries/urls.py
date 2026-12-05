@@ -18,6 +18,7 @@ urlpatterns = [
     path("children/<int:pk>/image/", views.child_image, name="child_image"),
     path("<slug:slug>/children/", views.child_list, name="child_list"),
     path("<slug:slug>/children/new/", views.child_edit, name="child_new"),
+    path("<slug:slug>/children/import/", views.child_roster_import, name="child_roster_import"),
     path("<slug:slug>/children/<int:pk>/edit/", views.child_edit, name="child_edit"),
     path("<slug:slug>/promotions/", views.promotion_list, name="promotion_list"),
     path("<slug:slug>/promotions/new/", views.promotion_edit, name="promotion_new"),

@@ -276,7 +276,7 @@ class ChildProfileForm(forms.ModelForm):
     class Meta:
         model = ChildProfile
         fields = (
-            "first_name", "middle_name", "last_name", "birth_date", "gender", "grade",
+            "first_name", "middle_name", "last_name", "birth_date", "birth_month", "birth_day", "gender", "grade",
             "mother_name", "father_or_guardian_name", "primary_phone", "secondary_phone", "parent_email",
             "address_line", "city", "state", "postal_code", "allergy_notes", "emergency_contact",
             "emergency_phone", "email_consent", "photo_consent", "consent_recorded_on",
@@ -287,8 +287,26 @@ class ChildProfileForm(forms.ModelForm):
             "allergy_notes": forms.Textarea(attrs={"rows": 3}), "notes": forms.Textarea(attrs={"rows": 3}),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["birth_date"].label = "Complete birth date (if year is known)"
+        self.fields["birth_month"].label = "Birth month"
+        self.fields["birth_day"].label = "Birth day"
+        self.fields["birth_month"].help_text = "Use month and day when the birth year is not known."
+
     def clean(self):
         cleaned = super().clean()
+        birth_date = cleaned.get("birth_date")
+        if birth_date:
+            cleaned["birth_month"], cleaned["birth_day"] = birth_date.month, birth_date.day
+        month, day = cleaned.get("birth_month"), cleaned.get("birth_day")
+        if bool(month) != bool(day):
+            self.add_error("birth_day" if month else "birth_month", "Enter both the birth month and day.")
+        elif month and day:
+            try:
+                date(2000, month, day)
+            except ValueError:
+                self.add_error("birth_day", "Enter a valid birthday.")
         if any(cleaned.get(name) for name in ("email_consent", "photo_consent")) and not cleaned.get("consent_recorded_on"):
             self.add_error("consent_recorded_on", "Record the date when the parent or guardian gave consent.")
         return cleaned
@@ -329,6 +347,14 @@ class ChildProfileForm(forms.ModelForm):
         if commit:
             child.save()
         return child
+
+
+class YouthRosterImportForm(forms.Form):
+    roster = forms.CharField(
+        label="Youth roster",
+        widget=forms.Textarea(attrs={"rows": 18, "placeholder": "No\tFull Name\tDOB\n1\tExample Name\tApril 7"}),
+        help_text="Paste tab-separated rows from a spreadsheet, or CSV rows with Full Name and DOB. Unknown birth years are preserved as month and day only.",
+    )
 
 
 class PromotionRecognitionForm(forms.ModelForm):

@@ -356,12 +356,14 @@ class ChildProfile(models.Model):
     first_name = models.CharField(max_length=80)
     middle_name = models.CharField(max_length=80, blank=True)
     last_name = models.CharField(max_length=80)
-    birth_date = models.DateField(db_index=True)
-    gender = models.CharField(max_length=8, choices=Gender.choices)
-    grade = models.CharField(max_length=12, choices=Grade.choices, db_index=True)
+    birth_date = models.DateField(db_index=True, null=True, blank=True, help_text="Use when the birth year is known.")
+    birth_month = models.PositiveSmallIntegerField(null=True, blank=True, choices=[(month, month) for month in range(1, 13)])
+    birth_day = models.PositiveSmallIntegerField(null=True, blank=True, choices=[(day, day) for day in range(1, 32)])
+    gender = models.CharField(max_length=8, choices=Gender.choices, blank=True, default="")
+    grade = models.CharField(max_length=12, choices=Grade.choices, db_index=True, blank=True, default="")
     mother_name = models.CharField(max_length=160, blank=True)
     father_or_guardian_name = models.CharField("Father or guardian name", max_length=160, blank=True)
-    primary_phone = models.CharField(max_length=30, help_text="Parent or guardian mobile number.")
+    primary_phone = models.CharField(max_length=30, blank=True, default="", help_text="Parent or guardian mobile number.")
     secondary_phone = models.CharField(max_length=30, blank=True)
     parent_email = models.EmailField(blank=True)
     address_line = models.CharField("Street address", max_length=220, blank=True)
@@ -396,8 +398,24 @@ class ChildProfile(models.Model):
 
     @property
     def age(self):
+        if not self.birth_date:
+            return None
         today = timezone.localdate()
         return today.year - self.birth_date.year - ((today.month, today.day) < (self.birth_date.month, self.birth_date.day))
+
+    @property
+    def birthday_label(self):
+        if not self.birth_month or not self.birth_day:
+            return "Not recorded"
+        from datetime import date
+        label = date(2000, self.birth_month, self.birth_day).strftime("%B %-d")
+        return f"{label}, {self.birth_date.year}" if self.birth_date else label
+
+    def save(self, *args, **kwargs):
+        if self.birth_date:
+            self.birth_month = self.birth_date.month
+            self.birth_day = self.birth_date.day
+        super().save(*args, **kwargs)
 
     @property
     def ministry_group(self):

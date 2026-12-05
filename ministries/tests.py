@@ -748,6 +748,32 @@ class ChildYouthRecordsTests(TestCase):
         self.assertEqual(child.ministry_group, "K–2nd grade")
         self.assertTrue(child.photo_consent)
 
+    def test_ministry_leader_imports_roster_with_full_and_partial_birthdays(self):
+        self.client.force_login(self.leader)
+        roster = "No\tFull Name\tDOB\n1\tExample Youth\t04/26/2009\n2\tFuture Member\tApril 7"
+        response = self.client.post(
+            reverse("ministries:child_roster_import", args=[self.ministry.slug]),
+            {"roster": roster},
+        )
+        self.assertRedirects(response, reverse("ministries:child_list", args=[self.ministry.slug]))
+        full = ChildProfile.objects.get(first_name="Example")
+        self.assertEqual(full.birth_date, date(2009, 4, 26))
+        self.assertEqual(full.birthday_label, "April 26, 2009")
+        partial = ChildProfile.objects.get(first_name="Future")
+        self.assertIsNone(partial.birth_date)
+        self.assertEqual((partial.birth_month, partial.birth_day), (4, 7))
+        self.assertEqual(partial.birthday_label, "April 7")
+        self.assertEqual(partial.photo_blob, b"")
+
+    def test_roster_import_is_idempotent_and_accepts_common_month_typo(self):
+        self.client.force_login(self.leader)
+        url = reverse("ministries:child_roster_import", args=[self.ministry.slug])
+        roster = "1\tLeap Member\tFebuary 29"
+        self.client.post(url, {"roster": roster})
+        self.client.post(url, {"roster": roster})
+        self.assertEqual(ChildProfile.objects.count(), 1)
+        self.assertEqual(ChildProfile.objects.get().birthday_label, "February 29")
+
     def test_invalid_child_profile_shows_actionable_errors(self):
         self.client.force_login(self.leader)
         response = self.client.post(

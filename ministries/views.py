@@ -8,6 +8,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.mail import EmailMessage
+from django.db import transaction
 from django.db.models import Count, Prefetch, Q, Sum
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -18,12 +19,13 @@ from django.views.decorators.http import require_POST
 from .forms import (
     ActivityForm, GalleryAlbumForm, GalleryPhotoForm, GalleryPhotoMetadataForm, MinistryContactForm, MinistryJoinForm,
     BirthdayCelebrationForm, BirthdayWishForm, MinistryMemberSpotlightForm, MinistryProfileForm, ParticipantForm, PortalGalleryPhotoForm,
-    ChildProfileForm, MinistryInquiryResponseForm, PromotionRecognitionForm, StudentAchievementForm,
+    ChildProfileForm, MinistryInquiryResponseForm, PromotionRecognitionForm, StudentAchievementForm, YouthRosterImportForm,
 )
 from .models import Activity, BirthdayCelebration, BirthdayReaction, BirthdayWish, ChildProfile, GalleryAlbum, GalleryPhoto, Ministry, MinistryAnnouncement, MinistryInquiry, MinistryInquiryResponse, MinistryMemberSpotlight, Participant, PromotionRecognition, StudentAchievement
 from .forms import validate_gallery_image
 from core.image_processing import ImageProcessingError, automatic_caption, optimize_image_upload
 from .response_drafting import prepare_inquiry_response
+from .roster_import import parse_roster
 
 ACTIVITY_IMAGE_EXTENSIONS = {".gif", ".jpeg", ".jpg", ".png", ".webp"}
 
@@ -621,7 +623,7 @@ def child_list(request, slug):
         children = children.filter(Q(first_name__icontains=q) | Q(last_name__icontains=q) | Q(mother_name__icontains=q) | Q(father_or_guardian_name__icontains=q))
     return render(request, "ministries/children/list.html", {
         "ministry": ministry, "children": children, "q": q,
-        "birthdays_this_month": ministry.child_profiles.filter(is_active=True, birth_date__month=timezone.localdate().month),
+        "birthdays_this_month": ministry.child_profiles.filter(is_active=True, birth_month=timezone.localdate().month),
     })
 
 
@@ -641,6 +643,37 @@ def child_edit(request, slug, pk=None):
     if request.method == "POST":
         messages.error(request, "The profile was not saved. Please review the highlighted fields below.")
     return render(request, "ministries/children/form.html", {"ministry": ministry, "child": child, "form": form})
+
+
+@login_required
+def child_roster_import(request, slug):
+    ministry = _get_children_ministry(request, slug, edit=True)
+    form = YouthRosterImportForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            rows = parse_roster(form.cleaned_data["roster"])
+        except ValueError as exc:
+            form.add_error("roster", str(exc))
+        else:
+            created = updated = 0
+            with transaction.atomic():
+                for row in rows:
+                    existing = ministry.child_profiles.filter(
+                        first_name__iexact=row["first_name"], middle_name__iexact=row["middle_name"],
+                        last_name__iexact=row["last_name"], birth_month=row["birth_month"],
+                        birth_day=row["birth_day"],
+                    ).first()
+                    if existing:
+                        if row["birth_date"] and not existing.birth_date:
+                            existing.birth_date = row["birth_date"]
+                            existing.save(update_fields=("birth_date", "birth_month", "birth_day", "updated_at"))
+                        updated += 1
+                    else:
+                        ChildProfile.objects.create(ministry=ministry, created_by=request.user, **row)
+                        created += 1
+            messages.success(request, f"Roster import complete: {created} added and {updated} already present or updated.")
+            return redirect("ministries:child_list", slug=ministry.slug)
+    return render(request, "ministries/children/import.html", {"ministry": ministry, "form": form})
 
 
 @login_required
@@ -684,9 +717,9 @@ def child_export(request, slug):
     response = HttpResponse(content_type="text/csv")
     response["Content-Disposition"] = 'attachment; filename="kids-youth-private-roster.csv"'
     writer = csv.writer(response)
-    writer.writerow(["Full name", "Birth date", "Gender", "Grade", "Group", "Mother", "Father/guardian", "Primary phone", "Email", "Allergies", "Address"])
+    writer.writerow(["Full name", "Birthday", "Gender", "Grade", "Group", "Mother", "Father/guardian", "Primary phone", "Email", "Allergies", "Address"])
     for child in ministry.child_profiles.filter(is_active=True):
-        writer.writerow([child.full_name, child.birth_date, child.get_gender_display(), child.get_grade_display(), child.ministry_group, child.mother_name, child.father_or_guardian_name, child.primary_phone, child.parent_email, child.allergy_notes, ", ".join(filter(None, (child.address_line, child.city, child.state, child.postal_code)))])
+        writer.writerow([child.full_name, child.birthday_label, child.get_gender_display(), child.get_grade_display(), child.ministry_group, child.mother_name, child.father_or_guardian_name, child.primary_phone, child.parent_email, child.allergy_notes, ", ".join(filter(None, (child.address_line, child.city, child.state, child.postal_code)))])
     return response
 
 
