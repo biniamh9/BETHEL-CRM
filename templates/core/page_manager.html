@@ -1,0 +1,8 @@
+{% extends "base_portal.html" %}
+{% block page_title %}Website pages{% endblock %}
+{% block content %}
+<div class="page-head"><div><span class="eyebrow">Public website</span><h1>Website pages</h1><p class="muted">Update page copy without changing code. Events, ministries, resources, galleries, and campaigns remain managed in their own portal sections.</p></div><a class="btn btn-ghost btn-sm" href="{% url 'core:hero_manager' %}">Manage website images</a></div>
+<div class="hero-admin-grid">
+  {% for item in pages %}<article class="panel hero-admin-card"><div class="panel-body"><span class="eyebrow">Public page</span><h2>{{ item.label }}</h2><p>{{ item.description }}</p>{% if item.record %}<small>Updated {{ item.record.updated_at|date:"M j, Y" }} by {{ item.record.updated_by|default:"administrator" }}</small>{% else %}<small>Using original website copy</small>{% endif %}<a class="btn btn-primary btn-sm" href="{% url 'core:page_edit' item.slug %}">Edit page content</a></div></article>{% endfor %}
+</div>
+{% endblock %}

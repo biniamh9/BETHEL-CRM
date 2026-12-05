@@ -1,0 +1,9 @@
+{% extends "base_portal.html" %}{% load church %}
+{% block page_title %}Edit {{ definition.label }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><a class="back" href="{% url 'core:page_manager' %}">← Website pages</a><span class="eyebrow">Public website content</span><h1>{{ definition.label }}</h1><p class="muted">{{ definition.description }} The page design and accessibility structure remain protected.</p></div></div>
+<form method="post" class="form-panel site-page-editor">{% csrf_token %}
+  <div class="panel"><div class="panel-body">{% form_fields form %}</div></div>
+  <div class="form-actions"><button class="btn btn-primary">Save page content</button><a class="btn btn-ghost" href="{% url 'core:page_manager' %}">Cancel</a></div>
+</form>
+{% endblock %}

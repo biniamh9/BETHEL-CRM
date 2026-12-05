@@ -17,4 +17,6 @@ urlpatterns = [
     path("portal/", views.portal, name="portal"),
     path("portal/site/hero-images/", views.hero_manager, name="hero_manager"),
     path("portal/site/hero-images/<path:placement>/", views.hero_edit, name="hero_edit"),
+    path("portal/site/pages/", views.page_manager, name="page_manager"),
+    path("portal/site/pages/<slug:slug>/", views.page_edit, name="page_edit"),
 ]

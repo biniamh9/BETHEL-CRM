@@ -17,9 +17,10 @@ from events.models import AnnouncementSubmission, Event, SundayAnnouncementDiges
 from fundraising.models import Campaign, Donation
 from ministries.models import Activity, BirthdayCelebration, GalleryAlbum, GalleryPhoto, Ministry, MinistryInquiry, StudentAchievement
 from accounts.decorators import admin_required
-from .forms import HeroImageForm
+from .forms import HeroImageForm, SitePageContentForm
 from .image_processing import ImageProcessingError, optimize_image_upload, validate_image_upload
-from .models import HeroImage
+from .models import HeroImage, SitePageContent
+from .page_content import PAGE_DEFINITIONS
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +28,7 @@ GLOBAL_HERO_SLOTS = (
     ("home_primary", "Homepage — first slideshow image", "The main homepage photograph."),
     ("home_secondary", "Homepage — second slideshow image", "The alternate homepage photograph."),
     ("about", "About page", "The image behind the About page introduction."),
+    ("about_pastor", "About page — pastor portrait", "The portrait beside the pastor biography."),
     ("visit", "Plan your visit page", "The image behind visitor information."),
     ("ministries", "Ministries page", "The image above the ministry directory."),
     ("activities", "Activities page", "The image above church-life galleries."),
@@ -423,6 +425,35 @@ def hero_edit(request, placement):
                 messages.success(request, f"{slot[1]} was updated.")
                 return redirect("core:hero_manager")
     return render(request, "core/hero_form.html", {"form": form, "hero": hero, "slot": slot})
+
+
+@admin_required
+def page_manager(request):
+    stored = {page.slug: page for page in SitePageContent.objects.all()}
+    pages = [
+        {"slug": slug, "label": definition["label"], "description": definition["description"], "record": stored.get(slug)}
+        for slug, definition in PAGE_DEFINITIONS.items()
+    ]
+    return render(request, "core/page_manager.html", {"pages": pages})
+
+
+@admin_required
+def page_edit(request, slug):
+    definition = PAGE_DEFINITIONS.get(slug)
+    if not definition:
+        raise Http404
+    page = SitePageContent.objects.filter(slug=slug).first()
+    form = SitePageContentForm(
+        request.POST or None, page_slug=slug, stored=page.content if page else None,
+    )
+    if request.method == "POST" and form.is_valid():
+        page, _ = SitePageContent.objects.get_or_create(slug=slug)
+        page.content = form.cleaned_data
+        page.updated_by = request.user
+        page.save()
+        messages.success(request, f"{definition['label']} content was updated.")
+        return redirect("core:page_manager")
+    return render(request, "core/page_form.html", {"form": form, "page": page, "definition": definition})
 
 
 @login_required

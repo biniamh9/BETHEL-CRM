@@ -7,7 +7,7 @@
   <div class="panel"><div class="panel-head"><h3>What</h3></div><div class="panel-body">
     {% form_fields form "title" %}
     <div class="form-row">{% form_fields form "kind,ministry" %}</div>
-    {% form_fields form "location,description,program_schedule" %}
+    {% form_fields form "location,description" %}
     <div class="form-row">{% form_fields form "livestream_url,meeting_url" %}</div>
     {% if event and event.banner_image_url %}
       <div class="current-event-image">
@@ -22,6 +22,12 @@
     <div class="form-row">{% form_fields form "date,end_date,start_time,end_time" %}</div>
     {% form_fields form "all_day" %}
     <div class="form-row">{% form_fields form "repeat,repeat_until" %}</div>
+  </div></div>
+  <div class="panel event-program-editor"><div class="panel-head"><div><span class="eyebrow">Optional</span><h3>Program itinerary</h3></div></div><div class="panel-body">
+    <p class="muted">Add the event schedule one item per line. Separate the time, programme, and responsible person or team with a vertical bar (<strong>|</strong>).</p>
+    <div class="program-format-example"><code>6:00 – 6:10 PM | Opening Prayer | Pastor</code></div>
+    {% form_fields form "program_schedule" %}
+    <p class="small muted">The public event page will automatically turn these lines into a polished, mobile-friendly itinerary. Leave this empty when an event does not need a programme.</p>
   </div></div>
   <div class="panel"><div class="panel-head"><h3>Visibility &amp; Sunday announcements</h3></div><div class="panel-body">
     {% form_fields form "is_public" %}

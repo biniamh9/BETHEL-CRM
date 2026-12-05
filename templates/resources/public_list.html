@@ -2,7 +2,7 @@
 {% block title %}Resources · {{ church.short_name }}{% endblock %}
 {% block content %}
 <section class="public-page-hero{% if hero_images.resources %} custom-page-hero{% endif %}"{% if hero_images.resources %} style="background-image:linear-gradient(90deg,rgba(7,12,24,.95),rgba(7,12,24,.45)),url('{{ hero_images.resources.image_url }}');background-position:{{ hero_images.resources.position }}"{% endif %}>
-  <div class="wrap"><span class="eyebrow">Learn · Reflect · Grow</span><h1>Resources for the journey.</h1><p>Approved teachings, faith resources, and church archives available to everyone.</p></div>
+  <div class="wrap"><span class="eyebrow">{{ page_content.resources.hero_eyebrow }}</span><h1>{{ page_content.resources.hero_title }}</h1><p>{{ page_content.resources.hero_intro }}</p></div>
 </section>
 <section class="wrap public-section">
   <header class="directory-intro"><div><span class="eyebrow">A library for formation</span><h2>Return to truth throughout the week.</h2></div><p>Read, listen, reflect, and share. Every public resource is reviewed by church leadership and organized to help you find what you need quickly.</p></header>

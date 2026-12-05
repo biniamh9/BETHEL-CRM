@@ -27,3 +27,21 @@ class HeroImage(models.Model):
     @property
     def image_url(self):
         return reverse("core:hero_image", args=[self.pk])
+
+
+class SitePageContent(models.Model):
+    """Administrator-managed copy for a designed public page."""
+
+    slug = models.SlugField(max_length=60, unique=True)
+    content = models.JSONField(default=dict, blank=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="updated_site_pages",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("slug",)
+
+    def __str__(self):
+        return self.slug

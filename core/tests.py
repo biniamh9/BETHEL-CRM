@@ -11,7 +11,7 @@ from django.urls import reverse
 
 from accounts.models import User
 from core.middleware import DatabaseConfigCheck
-from core.models import HeroImage
+from core.models import HeroImage, SitePageContent
 from core.image_processing import MAX_IMAGE_BYTES, optimize_image_upload
 
 
@@ -163,6 +163,7 @@ class HeroImageManagementTest(TestCase):
         response = self.client.get(reverse("core:hero_manager"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Homepage — first slideshow image")
+        self.assertContains(response, "About page — pastor portrait")
 
     def test_admin_uploads_optimized_hero_and_public_page_uses_it(self):
         self.client.force_login(self.admin)
@@ -188,6 +189,47 @@ class HeroImageManagementTest(TestCase):
             "position": "center center", "remove_image": "on",
         })
         self.assertFalse(HeroImage.objects.filter(placement="visit").exists())
+
+
+class SitePageContentManagementTest(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            username="content-admin", password="Strong-Test-2026", role=User.Role.ADMIN
+        )
+        self.member = User.objects.create_user(
+            username="content-member", password="Strong-Test-2026", role=User.Role.MEMBER
+        )
+
+    def test_only_admin_can_manage_public_page_copy(self):
+        self.client.force_login(self.member)
+        self.assertEqual(self.client.get(reverse("core:page_manager")).status_code, 403)
+        self.client.force_login(self.admin)
+        manager = self.client.get(reverse("core:page_manager"))
+        self.assertContains(manager, "Website pages")
+        self.assertContains(manager, "About page")
+        self.assertContains(manager, "Activities &amp; galleries")
+
+    def test_admin_updates_about_copy_and_public_page_uses_it(self):
+        self.client.force_login(self.admin)
+        response = self.client.post(reverse("core:page_edit", args=["about"]), {
+            "hero_eyebrow": "Who we are",
+            "hero_title": "Faith across generations.",
+            "hero_intro": "A welcoming Eritrean church family.",
+            "church_heading": "Our shared story.",
+            "church_story": "God has faithfully led our congregation.",
+            "mission": "Love God, make disciples, and serve our neighbors.",
+            "pastor_name": "Pastor Test Name",
+            "pastor_title": "Senior Pastor",
+            "pastor_intro": "Serving with faith and humility.",
+            "pastor_biography": "A life devoted to the Gospel.",
+        })
+        self.assertRedirects(response, reverse("core:page_manager"))
+        record = SitePageContent.objects.get(slug="about")
+        self.assertEqual(record.updated_by, self.admin)
+        public = self.client.get(reverse("core:about"))
+        self.assertContains(public, "Faith across generations.")
+        self.assertContains(public, "Pastor Test Name")
+        self.assertContains(public, "Love God, make disciples")
 
 
 class SupabaseConnectionStringTest(TestCase):

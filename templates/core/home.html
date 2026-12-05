@@ -9,10 +9,10 @@
   <div class="hero-shade"></div>
   <div class="wrap editorial-hero-inner cinematic-inner">
     <div class="hero-copy cinematic-copy">
-      <span class="hero-kicker"><i></i> Bethel Eritrean Church <i></i></span>
+      <span class="hero-kicker"><i></i> {{ page_content.home.hero_kicker }} <i></i></span>
       <div class="hero-tigrinya ethiopic">{{ church.tigrinya_name }}</div>
-      <h1 class="hero-motion-title"><span class="hero-title-line hero-title-line-one">Rooted in Christ.</span><span class="hero-title-line hero-title-line-two"><em>Growing together.</em></span></h1>
-      <p>A faith that forms us. A family that holds us. A future we are building together.</p>
+      <h1 class="hero-motion-title"><span class="hero-title-line hero-title-line-one">{{ page_content.home.hero_line_1 }}</span><span class="hero-title-line hero-title-line-two"><em>{{ page_content.home.hero_line_2 }}</em></span></h1>
+      <p>{{ page_content.home.hero_intro }}</p>
       <div class="hero-actions">
         <a class="btn btn-light" href="{% url 'core:visit' %}">Plan your visit</a>
         <a class="btn btn-glass" href="https://www.youtube.com/@betheleritreanchurchatlanta" target="_blank" rel="noopener"><span class="play-symbol">▶</span> Watch online</a>
@@ -83,11 +83,11 @@
   <div class="wrap welcome-grid">
     <div class="welcome-mark">ቤ</div>
     <div>
-      <span class="eyebrow">A church that feels like home</span>
-      <h2>Faith carried forward.<br>Community built to last.</h2>
+      <span class="eyebrow">{{ page_content.home.story_eyebrow }}</span>
+      <h2>{{ page_content.home.story_heading|linebreaksbr }}</h2>
     </div>
     <div class="welcome-copy">
-      <p>Since {{ church.founded }}, Bethel has been an anchor for Eritrean families—a place where children know their heritage, young people find their calling, and newcomers find family. In mid-June 2026, we joyfully celebrated 25 years of God’s faithfulness.</p>
+      <p>{{ page_content.home.story_body }}</p>
       <a class="text-link" href="{% url 'core:about' %}">Our story and beliefs <span>→</span></a>
     </div>
   </div>

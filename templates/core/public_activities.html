@@ -2,7 +2,7 @@
 {% block title %}Activities &amp; Galleries · {{ church.short_name }}{% endblock %}
 {% block content %}
 <section class="public-page-hero gallery-index-hero{% if hero_images.activities %} custom-page-hero{% endif %}"{% if hero_images.activities %} style="background-image:linear-gradient(90deg,rgba(15,29,52,.94),rgba(15,29,52,.48)),url('{{ hero_images.activities.image_url }}');background-position:{{ hero_images.activities.position }}"{% endif %}>
-  <div class="wrap"><span class="eyebrow">Life together</span><h1>Stories from our church family.</h1><p>Explore worship, fellowship, service, and special events through photo albums organized by gathering and date.</p></div>
+  <div class="wrap"><span class="eyebrow">{{ page_content.activities.hero_eyebrow }}</span><h1>{{ page_content.activities.hero_title }}</h1><p>{{ page_content.activities.hero_intro }}</p></div>
 </section>
 
 <section class="gallery-browser">

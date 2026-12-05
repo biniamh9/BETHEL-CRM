@@ -1,5 +1,7 @@
 from django import forms
 
+from .page_content import PAGE_DEFINITIONS, page_defaults
+
 
 class HeroImageForm(forms.Form):
     POSITION_CHOICES = (
@@ -28,3 +30,14 @@ class HeroImageForm(forms.Form):
         required=False,
         label="Remove the uploaded image and restore the original design",
     )
+
+
+class SitePageContentForm(forms.Form):
+    def __init__(self, *args, page_slug, stored=None, **kwargs):
+        initial = page_defaults(page_slug)
+        initial.update(stored or {})
+        kwargs.setdefault("initial", initial)
+        super().__init__(*args, **kwargs)
+        for key, (label, _default, kind) in PAGE_DEFINITIONS[page_slug]["fields"].items():
+            widget = forms.Textarea(attrs={"rows": 5}) if kind == "textarea" else forms.TextInput()
+            self.fields[key] = forms.CharField(label=label, required=True, widget=widget)

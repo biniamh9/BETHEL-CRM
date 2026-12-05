@@ -2,7 +2,7 @@
 {% block title %}Events · {{ church.short_name }}{% endblock %}
 {% block content %}
 <section class="public-page-hero{% if hero_images.events %} custom-page-hero{% endif %}"{% if hero_images.events %} style="background-image:linear-gradient(90deg,rgba(7,12,24,.95),rgba(7,12,24,.45)),url('{{ hero_images.events.image_url }}');background-position:{{ hero_images.events.position }}"{% endif %}>
-  <div class="wrap"><span class="eyebrow">Join us</span><h1>Upcoming events</h1><p class="lead">Worship, fellowship and community events at {{ church.short_name }}. Everyone is welcome.</p></div>
+  <div class="wrap"><span class="eyebrow">{{ page_content.events.hero_eyebrow }}</span><h1>{{ page_content.events.hero_title }}</h1><p class="lead">{{ page_content.events.hero_intro }}</p></div>
 </section>
 <section class="wrap public-section event-discovery">
   <header class="directory-intro"><div><span class="eyebrow">Life together</span><h2>Make room for what matters.</h2></div><p>From worship and discipleship to family celebrations, there is always a next moment to share. Everyone is welcome.</p></header>
