@@ -13,6 +13,7 @@ from accounts.models import User
 from core.middleware import DatabaseConfigCheck
 from core.models import HeroImage, SitePageContent
 from core.image_processing import MAX_IMAGE_BYTES, optimize_image_upload
+from ministries.models import Ministry
 
 
 class DeploymentTest(TestCase):
@@ -149,6 +150,7 @@ class HeroImageManagementTest(TestCase):
         self.member = User.objects.create_user(
             username="ordinary-member", password="Strong-Test-2026", role=User.Role.MEMBER
         )
+        Ministry.objects.create(name="Youth & Kids Ministry", slug="youth-kids-ministry")
 
     @staticmethod
     def image_upload(name="hero.png"):
@@ -164,6 +166,8 @@ class HeroImageManagementTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Homepage — first slideshow image")
         self.assertContains(response, "About page — pastor portrait")
+        self.assertContains(response, "Homepage — community story (wide)")
+        self.assertContains(response, "Youth &amp; Kids Ministry — directory card")
 
     def test_admin_uploads_optimized_hero_and_public_page_uses_it(self):
         self.client.force_login(self.admin)
@@ -189,6 +193,15 @@ class HeroImageManagementTest(TestCase):
             "position": "center center", "remove_image": "on",
         })
         self.assertFalse(HeroImage.objects.filter(placement="visit").exists())
+
+    def test_homepage_supporting_image_uses_managed_upload(self):
+        hero = HeroImage.objects.create(
+            placement="home_story_wide", image_blob=b"image", filename="story.jpg",
+            content_type="image/jpeg", alt_text="Families worshipping together",
+        )
+        public = self.client.get(reverse("core:home"))
+        self.assertContains(public, hero.image_url)
+        self.assertContains(public, "Families worshipping together")
 
 
 class SitePageContentManagementTest(TestCase):

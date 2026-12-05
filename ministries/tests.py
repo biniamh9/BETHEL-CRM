@@ -7,6 +7,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from accounts.models import MinistryAccessRequest, User
+from core.models import HeroImage
 from resources.models import Resource
 
 from .models import Activity, BirthdayCelebration, BirthdayReaction, BirthdayWish, ChildProfile, GalleryAlbum, GalleryPhoto, Ministry, MinistryAnnouncement, MinistryInquiry, MinistryInquiryResponse, MinistryMemberSpotlight, PromotionRecognition, StudentAchievement
@@ -147,6 +148,23 @@ class PublicMinistryTests(TestCase):
         self.assertContains(choir_detail, "choir1.jpg")
         self.assertContains(choir_detail, "choir3.jpg")
         self.assertContains(self.client.get(women.get_public_url()), "women1.jpg")
+
+    def test_managed_directory_and_story_images_replace_static_fallbacks(self):
+        card = HeroImage.objects.create(
+            placement=f"ministry-card:{self.ministry.slug}", image_blob=b"card",
+            content_type="image/jpeg", filename="youth-card.jpg", alt_text="Youth ministry gathering",
+        )
+        story = HeroImage.objects.create(
+            placement=f"ministry-story:{self.ministry.slug}", image_blob=b"story",
+            content_type="image/jpeg", filename="youth-story.jpg", alt_text="Children learning together",
+        )
+        listing = self.client.get(reverse("public_ministries:list"))
+        self.assertContains(listing, card.image_url)
+        self.assertContains(listing, "Youth ministry gathering")
+        detail = self.client.get(self.ministry.get_public_url())
+        self.assertContains(detail, story.image_url)
+        self.assertContains(detail, "Children learning together")
+        self.assertNotContains(detail, "KidsYouth2.jpg")
 
     def test_public_ministry_page_has_member_placeholders(self):
         response = self.client.get(self.ministry.get_public_url())

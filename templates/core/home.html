@@ -96,11 +96,11 @@
 <section class="community-collage">
   <div class="wrap collage-grid">
     <figure class="collage-wide">
-      <img src="{% static 'activity-images/20260621_111520.jpg' %}" alt="Children and young adults worshipping together at Bethel" loading="lazy">
+      <img src="{% if hero_images.home_story_wide %}{{ hero_images.home_story_wide.image_url }}{% else %}{% static 'activity-images/20260621_111520.jpg' %}{% endif %}" alt="{% if hero_images.home_story_wide.alt_text %}{{ hero_images.home_story_wide.alt_text }}{% else %}Children and young adults worshipping together at Bethel{% endif %}" loading="lazy">
       <figcaption><span>One faith</span><b>Every generation has a place here.</b></figcaption>
     </figure>
     <figure class="collage-tall">
-      <img src="{% static 'activity-images/DSC04488.JPG' %}" alt="Bethel choir members together" loading="lazy">
+      <img src="{% if hero_images.home_story_tall %}{{ hero_images.home_story_tall.image_url }}{% else %}{% static 'activity-images/DSC04488.JPG' %}{% endif %}" alt="{% if hero_images.home_story_tall.alt_text %}{{ hero_images.home_story_tall.alt_text }}{% else %}Bethel choir members together{% endif %}" loading="lazy">
       <figcaption><span>One family</span><b>Known, loved, and growing together.</b></figcaption>
     </figure>
     <div class="collage-stat">
@@ -146,7 +146,7 @@
 </section>
 
 <section class="watch-stage">
-  <div class="watch-stage-photo" style="background-image:url('{% static 'activity-images/20260621_111520.jpg' %}')"></div>
+  <div class="watch-stage-photo" style="background-image:url('{% if hero_images.home_watch %}{{ hero_images.home_watch.image_url }}{% else %}{% static 'activity-images/20260621_111520.jpg' %}{% endif %}');{% if hero_images.home_watch %}background-position:{{ hero_images.home_watch.position }}{% endif %}"{% if hero_images.home_watch.alt_text %} role="img" aria-label="{{ hero_images.home_watch.alt_text }}"{% endif %}></div>
   <div class="watch-stage-overlay"></div>
   <div class="wrap watch-stage-content">
     <span class="eyebrow gold">Worship wherever you are</span>

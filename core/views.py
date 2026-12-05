@@ -27,6 +27,9 @@ logger = logging.getLogger(__name__)
 GLOBAL_HERO_SLOTS = (
     ("home_primary", "Homepage — first slideshow image", "The main homepage photograph."),
     ("home_secondary", "Homepage — second slideshow image", "The alternate homepage photograph."),
+    ("home_story_wide", "Homepage — community story (wide)", "The wide photograph in the community story section."),
+    ("home_story_tall", "Homepage — community story (portrait)", "The portrait photograph beside the community story."),
+    ("home_watch", "Homepage — watch section", "The background photograph behind the YouTube invitation."),
     ("about", "About page", "The image behind the About page introduction."),
     ("about_pastor", "About page — pastor portrait", "The portrait beside the pastor biography."),
     ("visit", "Plan your visit page", "The image behind visitor information."),
@@ -41,10 +44,12 @@ GLOBAL_HERO_SLOTS = (
 
 def _hero_slots():
     slots = list(GLOBAL_HERO_SLOTS)
-    slots.extend(
-        (f"ministry:{ministry.slug}", f"{ministry.name} — ministry page", "The ministry page hero photograph.")
-        for ministry in Ministry.objects.filter(is_public=True).only("name", "slug")
-    )
+    for ministry in Ministry.objects.filter(is_public=True).only("name", "slug"):
+        slots.extend((
+            (f"ministry:{ministry.slug}", f"{ministry.name} — page hero", "The large photograph at the top of this ministry page."),
+            (f"ministry-card:{ministry.slug}", f"{ministry.name} — directory card", "The photograph shown on the main Ministries directory."),
+            (f"ministry-story:{ministry.slug}", f"{ministry.name} — story image", "The supporting photograph beside this ministry's purpose and story."),
+        ))
     return slots
 
 

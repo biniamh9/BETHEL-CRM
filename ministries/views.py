@@ -29,7 +29,14 @@ ACTIVITY_IMAGE_EXTENSIONS = {".gif", ".jpeg", ".jpg", ".png", ".webp"}
 
 
 def public_ministry_list(request):
-    ministries = Ministry.objects.filter(is_public=True).prefetch_related("leaders")
+    from core.models import HeroImage
+    ministries = list(Ministry.objects.filter(is_public=True).prefetch_related("leaders"))
+    card_images = {
+        image.placement.removeprefix("ministry-card:"): image
+        for image in HeroImage.objects.filter(placement__startswith="ministry-card:")
+    }
+    for ministry in ministries:
+        ministry.card_image = card_images.get(ministry.slug)
     return render(request, "ministries/public_list.html", {"ministries": ministries})
 
 
@@ -51,6 +58,7 @@ def public_ministry_detail(request, slug):
     return render(request, "ministries/public_detail.html", {
         "ministry": ministry,
         "page_hero": HeroImage.objects.filter(placement=f"ministry:{ministry.slug}").first(),
+        "page_story": HeroImage.objects.filter(placement=f"ministry-story:{ministry.slug}").first(),
         "upcoming": Event.occurrences_between(
             date.today(), date.today() + timedelta(days=90), ministry.events.filter(is_public=True)
         )[:6],

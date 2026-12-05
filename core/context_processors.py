@@ -18,7 +18,8 @@ def public_navigation(request):
 def public_hero_images(request):
     """Make global hero slots available to every public template."""
     return {"hero_images": {item.placement: item for item in HeroImage.objects.filter(placement__in={
-        "home_primary", "home_secondary", "about", "visit", "ministries", "activities",
+        "home_primary", "home_secondary", "home_story_wide", "home_story_tall", "home_watch",
+        "about", "visit", "ministries", "activities",
         "events", "resources", "archive", "campaign", "about_pastor",
     })}}
 

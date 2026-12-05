@@ -7,9 +7,10 @@
 
 <section class="wrap public-section ministry-overview">
   <article class="ministry-overview-copy"><span class="eyebrow">Purpose</span><h2>Growing in faith, together.</h2><p>{{ ministry.mission|default:ministry.description|default:"Detailed mission information will be published after it is confirmed by the ministry team." }}</p><a class="text-link" href="{% url 'public_ministries:join' ministry.slug %}">Take part in this ministry →</a></article>
-  {% if feature_photo or ministry.slug == 'choir-ministry' or ministry.slug == 'youth-kids-ministry' or ministry.slug == 'women-service' %}
+  {% if page_story or feature_photo or ministry.slug == 'choir-ministry' or ministry.slug == 'youth-kids-ministry' or ministry.slug == 'women-service' %}
   <figure class="ministry-editorial-image">
-    {% if feature_photo %}<img src="{{ feature_photo.get_image_url }}" alt="{{ feature_photo.caption }}" loading="lazy"><figcaption>{{ feature_photo.caption }}</figcaption>
+    {% if page_story %}<img src="{{ page_story.image_url }}" alt="{{ page_story.alt_text|default:ministry.name }}" loading="lazy" style="object-position:{{ page_story.position }}"><figcaption>{{ page_story.alt_text|default:"Ministry life at Bethel." }}</figcaption>
+    {% elif feature_photo %}<img src="{{ feature_photo.get_image_url }}" alt="{{ feature_photo.caption }}" loading="lazy"><figcaption>{{ feature_photo.caption }}</figcaption>
     {% elif ministry.slug == 'choir-ministry' %}<img src="{% static 'activity-images/choir3.jpg' %}" alt="Choir members worshipping together" loading="lazy"><figcaption>Worship through music and fellowship.</figcaption>
     {% elif ministry.slug == 'youth-kids-ministry' %}<img src="{% static 'activity-images/KidsYouth2.jpg' %}" alt="Children and youth gathered together" loading="lazy"><figcaption>Growing faith across every generation.</figcaption>
     {% elif ministry.slug == 'women-service' %}<img src="{% static 'activity-images/women2.jpg' %}" alt="Women sharing fellowship" loading="lazy"><figcaption>Faith, care, and fellowship lived together.</figcaption>{% endif %}
