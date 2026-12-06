@@ -20,8 +20,9 @@ from .forms import (
     ActivityForm, GalleryAlbumForm, GalleryPhotoForm, GalleryPhotoMetadataForm, MinistryContactForm, MinistryJoinForm,
     BirthdayCelebrationForm, BirthdayWishForm, MinistryMemberSpotlightForm, MinistryProfileForm, ParticipantForm, PortalGalleryPhotoForm,
     ChildProfileForm, MinistryInquiryResponseForm, PromotionRecognitionForm, StudentAchievementForm, YouthRosterImportForm,
+    StockIdentificationFormForm, StockIdentificationItemForm, StockIdentificationSignForm,
 )
-from .models import Activity, BirthdayCelebration, BirthdayReaction, BirthdayWish, ChildProfile, GalleryAlbum, GalleryPhoto, Ministry, MinistryAnnouncement, MinistryInquiry, MinistryInquiryResponse, MinistryMemberSpotlight, Participant, PromotionRecognition, StudentAchievement
+from .models import Activity, BirthdayCelebration, BirthdayReaction, BirthdayWish, ChildProfile, GalleryAlbum, GalleryPhoto, Ministry, MinistryAnnouncement, MinistryInquiry, MinistryInquiryResponse, MinistryMemberSpotlight, Participant, PromotionRecognition, StudentAchievement, StockIdentificationForm, StockIdentificationItem
 from .forms import validate_gallery_image
 from core.image_processing import ImageProcessingError, automatic_caption, optimize_image_upload
 from .response_drafting import prepare_inquiry_response
@@ -182,6 +183,160 @@ def ministry_list(request):
         n_participants=Count("participants", distinct=True),
     ).prefetch_related("leaders")
     return render(request, "ministries/list.html", {"ministries": ministries})
+
+
+@login_required
+def stock_inventory_hub(request):
+    visible = request.user.visible_ministries()
+    forms = StockIdentificationForm.objects.filter(ministry__in=visible).select_related(
+        "ministry", "signed_by", "created_by"
+    ).prefetch_related("items")
+    year = request.GET.get("year", "").strip()
+    if year.isdigit():
+        forms = forms.filter(inventory_year=int(year))
+    editable_ids = set(request.user.editable_ministries().values_list("pk", flat=True))
+    years = StockIdentificationForm.objects.filter(ministry__in=visible).values_list(
+        "inventory_year", flat=True
+    ).distinct().order_by("-inventory_year")
+    return render(request, "ministries/inventory/hub.html", {
+        "stock_forms": forms, "ministries": visible, "editable_ids": editable_ids,
+        "years": years, "selected_year": year,
+    })
+
+
+def _stock_form_for_request(request, slug, pk, edit=False):
+    ministry = _get_ministry(request, slug, edit=edit)
+    stock_form = get_object_or_404(
+        StockIdentificationForm.objects.select_related("ministry", "signed_by", "created_by").prefetch_related("items"),
+        pk=pk, ministry=ministry,
+    )
+    return ministry, stock_form
+
+
+@login_required
+def stock_inventory_create(request, slug):
+    ministry = _get_ministry(request, slug, edit=True)
+    initial = {
+        "inventory_year": timezone.localdate().year,
+        "inspection_date": timezone.localdate(),
+        "head_ministry": ministry.leader_display or request.user.get_full_name() or request.user.username,
+    }
+    form = StockIdentificationFormForm(request.POST or None, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        if StockIdentificationForm.objects.filter(
+            ministry=ministry, inventory_year=form.cleaned_data["inventory_year"]
+        ).exists():
+            form.add_error("inventory_year", "This ministry already has a Stock Identification Form for that year.")
+        else:
+            stock_form = form.save(commit=False)
+            stock_form.ministry = ministry
+            stock_form.created_by = request.user
+            stock_form.save()
+            messages.success(request, "Annual Stock Identification Form created. Add every inventory item, then sign it.")
+            return redirect("ministries:stock_inventory_detail", slug=ministry.slug, pk=stock_form.pk)
+    return render(request, "ministries/inventory/form.html", {
+        "form": form, "ministry": ministry, "stock_form": None,
+    })
+
+
+@login_required
+def stock_inventory_edit(request, slug, pk):
+    ministry, stock_form = _stock_form_for_request(request, slug, pk, edit=True)
+    if stock_form.is_completed:
+        messages.error(request, "This signed form is locked. A church administrator must reopen it before changes can be made.")
+        return redirect("ministries:stock_inventory_detail", slug=slug, pk=pk)
+    form = StockIdentificationFormForm(request.POST or None, instance=stock_form)
+    if request.method == "POST" and form.is_valid():
+        duplicate = StockIdentificationForm.objects.exclude(pk=stock_form.pk).filter(
+            ministry=ministry, inventory_year=form.cleaned_data["inventory_year"]
+        ).exists()
+        if duplicate:
+            form.add_error("inventory_year", "This ministry already has a Stock Identification Form for that year.")
+        else:
+            form.save()
+            messages.success(request, "Inventory form details updated.")
+            return redirect("ministries:stock_inventory_detail", slug=slug, pk=pk)
+    return render(request, "ministries/inventory/form.html", {
+        "form": form, "ministry": ministry, "stock_form": stock_form,
+    })
+
+
+@login_required
+def stock_inventory_detail(request, slug, pk):
+    ministry, stock_form = _stock_form_for_request(request, slug, pk)
+    return render(request, "ministries/inventory/detail.html", {
+        "ministry": ministry, "stock_form": stock_form,
+        "can_edit": request.user.can_edit_ministry(ministry),
+        "sign_form": StockIdentificationSignForm(initial={
+            "leader_signature": request.user.get_full_name() or request.user.username,
+        }),
+    })
+
+
+@login_required
+def stock_inventory_item_edit(request, slug, pk, item_pk=None):
+    ministry, stock_form = _stock_form_for_request(request, slug, pk, edit=True)
+    if stock_form.is_completed:
+        messages.error(request, "Signed inventory forms are locked.")
+        return redirect("ministries:stock_inventory_detail", slug=slug, pk=pk)
+    item = get_object_or_404(StockIdentificationItem, pk=item_pk, stock_form=stock_form) if item_pk else None
+    initial = {"sort_order": stock_form.items.count() + 1} if item is None else None
+    form = StockIdentificationItemForm(request.POST or None, instance=item, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        item = form.save(commit=False)
+        item.stock_form = stock_form
+        item.save()
+        messages.success(request, "Inventory item saved.")
+        return redirect("ministries:stock_inventory_detail", slug=slug, pk=pk)
+    return render(request, "ministries/inventory/item_form.html", {
+        "form": form, "ministry": ministry, "stock_form": stock_form, "item": item,
+    })
+
+
+@login_required
+@require_POST
+def stock_inventory_item_delete(request, slug, pk, item_pk):
+    _, stock_form = _stock_form_for_request(request, slug, pk, edit=True)
+    if stock_form.is_completed:
+        messages.error(request, "Signed inventory forms are locked.")
+    else:
+        get_object_or_404(StockIdentificationItem, pk=item_pk, stock_form=stock_form).delete()
+        messages.success(request, "Inventory item removed.")
+    return redirect("ministries:stock_inventory_detail", slug=slug, pk=pk)
+
+
+@login_required
+@require_POST
+def stock_inventory_sign(request, slug, pk):
+    _, stock_form = _stock_form_for_request(request, slug, pk, edit=True)
+    if stock_form.is_completed:
+        messages.info(request, "This form is already signed.")
+    elif not stock_form.items.exists():
+        messages.error(request, "Add at least one inventory item before signing the form.")
+    else:
+        form = StockIdentificationSignForm(request.POST)
+        if form.is_valid():
+            stock_form.sign(request.user, form.cleaned_data["leader_signature"])
+            stock_form.save(update_fields=("status", "leader_signature", "signed_by", "signed_at", "updated_at"))
+            messages.success(request, "Inventory check completed and signed. The form is now locked.")
+        else:
+            messages.error(request, "Confirm the certification and enter the ministry leader’s full name.")
+    return redirect("ministries:stock_inventory_detail", slug=slug, pk=pk)
+
+
+@login_required
+@require_POST
+def stock_inventory_reopen(request, slug, pk):
+    if not request.user.is_church_admin:
+        raise PermissionDenied
+    _, stock_form = _stock_form_for_request(request, slug, pk)
+    stock_form.status = StockIdentificationForm.Status.DRAFT
+    stock_form.leader_signature = ""
+    stock_form.signed_by = None
+    stock_form.signed_at = None
+    stock_form.save(update_fields=("status", "leader_signature", "signed_by", "signed_at", "updated_at"))
+    messages.success(request, "The inventory form was reopened for corrections.")
+    return redirect("ministries:stock_inventory_detail", slug=slug, pk=pk)
 
 
 @login_required

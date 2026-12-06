@@ -13,6 +13,7 @@
       <a class="btn btn-ghost btn-sm" href="{% url 'ministries:birthday_new' ministry.slug %}">+ Birthday celebration</a>
       <a class="btn btn-ghost btn-sm" href="{% url 'ministries:achievement_new' ministry.slug %}">+ Student recognition</a>
       {% if ministry.slug == 'youth-kids-ministry' %}<a class="btn btn-navy btn-sm" href="{% url 'ministries:child_list' ministry.slug %}">Kids &amp; Youth records</a>{% endif %}
+      <a class="btn btn-ghost btn-sm" href="{% url 'ministries:stock_inventory_new' ministry.slug %}">Annual inventory</a>
     {% endif %}
     <a class="btn btn-ghost btn-sm" href="{% url 'ministries:activity_export' ministry.slug %}">Export CSV</a>
   </div>

@@ -1,0 +1,29 @@
+{% extends "base_portal.html" %}
+{% block page_title %}Annual inventory{% endblock %}
+{% block content %}
+<div class="page-head"><div><span class="eyebrow">Church property records</span><h1>Annual stock identification</h1><p class="muted">Each ministry checks the church property in its care once a year, records its condition, and submits a signed form.</p></div></div>
+
+<section class="panel" style="margin-bottom:24px">
+  <div class="panel-head"><h3>Start this year’s form</h3></div>
+  <div class="panel-body actions">
+    {% for ministry in ministries %}{% if ministry.pk in editable_ids %}
+      <a class="btn btn-ghost btn-sm" href="{% url 'ministries:stock_inventory_new' ministry.slug %}">+ {{ ministry.name }}</a>
+    {% endif %}{% empty %}<p class="empty">No ministries are assigned to your account.</p>{% endfor %}
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div><span class="eyebrow">Forms</span><h3>Inventory history</h3></div>
+    <form method="get"><select name="year" onchange="this.form.submit()"><option value="">All years</option>{% for year in years %}<option value="{{ year }}" {% if selected_year == year|stringformat:'s' %}selected{% endif %}>{{ year }}</option>{% endfor %}</select></form>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Year</th><th>Ministry</th><th>Inspection date</th><th>Leader</th><th class="num">Items</th><th class="num">Known value</th><th>Status</th><th></th></tr></thead>
+    <tbody>{% for record in stock_forms %}<tr>
+      <td><b>{{ record.inventory_year }}</b></td><td>{{ record.ministry.name }}</td><td>{{ record.inspection_date|date:"M j, Y" }}</td><td>{{ record.head_ministry }}</td><td class="num">{{ record.items.count }}</td><td class="num">${{ record.total_known_value|floatformat:2 }}</td>
+      <td>{% if record.is_completed %}<span class="badge" style="color:var(--ok)">Signed</span>{% else %}<span class="badge">Draft</span>{% endif %}</td>
+      <td class="num"><a href="{% url 'ministries:stock_inventory_detail' record.ministry.slug record.pk %}">Open</a></td>
+    </tr>{% empty %}<tr><td colspan="8" class="empty">No annual inventory forms have been created yet.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endblock %}

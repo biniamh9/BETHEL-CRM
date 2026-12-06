@@ -1,0 +1,9 @@
+{% extends "base_portal.html" %}{% load church %}
+{% block page_title %}{% if item %}Edit{% else %}Add{% endif %} inventory item{% endblock %}
+{% block content %}
+<div class="page-head c-{{ ministry.color }}"><div><span class="eyebrow" style="color:var(--c)">{{ ministry.name }} · {{ stock_form.inventory_year }}</span><h1>{% if item %}Edit{% else %}Add{% endif %} inventory item</h1><p class="muted">Price and purchase year may be left blank when they are not known.</p></div></div>
+<form method="post" class="form-panel">{% csrf_token %}
+  <div class="panel"><div class="panel-body">{% form_fields form %}</div></div>
+  <div class="form-actions"><button class="btn btn-primary">Save item</button><a class="btn btn-ghost" href="{% url 'ministries:stock_inventory_detail' ministry.slug stock_form.pk %}">Cancel</a></div>
+</form>
+{% endblock %}

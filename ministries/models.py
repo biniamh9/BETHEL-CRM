@@ -3,6 +3,7 @@ from django.db import models
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import slugify
+from django.utils import timezone
 
 
 class Ministry(models.Model):
@@ -574,3 +575,79 @@ class GalleryPhoto(models.Model):
 
     def get_public_url(self):
         return reverse("core:public_gallery_photo", args=[self.pk])
+
+
+class StockIdentificationForm(models.Model):
+    """Annual, ministry-owned record of church inventory condition and value."""
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        COMPLETED = "completed", "Completed and signed"
+
+    ministry = models.ForeignKey(Ministry, on_delete=models.PROTECT, related_name="stock_identification_forms")
+    inventory_year = models.PositiveSmallIntegerField(db_index=True)
+    head_ministry = models.CharField("Head ministry / ministry leader", max_length=160)
+    inspection_date = models.DateField("Date")
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT, db_index=True)
+    leader_signature = models.CharField(max_length=160, blank=True)
+    signed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="signed_stock_identification_forms",
+    )
+    signed_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL,
+        related_name="created_stock_identification_forms",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-inventory_year", "ministry__sort_order", "ministry__name"]
+        constraints = [
+            models.UniqueConstraint(fields=("ministry", "inventory_year"), name="one_stock_form_per_ministry_year")
+        ]
+
+    def __str__(self):
+        return f"{self.ministry} inventory — {self.inventory_year}"
+
+    @property
+    def is_completed(self):
+        return self.status == self.Status.COMPLETED
+
+    @property
+    def total_known_value(self):
+        return sum(
+            (item.quantity * item.unit_price for item in self.items.all() if item.unit_price is not None),
+            start=0,
+        )
+
+    def sign(self, user, signature):
+        self.status = self.Status.COMPLETED
+        self.leader_signature = signature.strip()
+        self.signed_by = user
+        self.signed_at = timezone.now()
+
+
+class StockIdentificationItem(models.Model):
+    stock_form = models.ForeignKey(StockIdentificationForm, on_delete=models.CASCADE, related_name="items")
+    item_name = models.CharField(max_length=180)
+    quantity = models.PositiveIntegerField(default=1)
+    unit_price = models.DecimalField(
+        "Price (if known)", max_digits=12, decimal_places=2, null=True, blank=True,
+        help_text="Leave blank when the original or current price is unknown.",
+    )
+    purchase_year = models.PositiveSmallIntegerField("Year of purchase", null=True, blank=True)
+    remark = models.TextField("Remark", blank=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["sort_order", "pk"]
+
+    def __str__(self):
+        return self.item_name
+
+    @property
+    def known_value(self):
+        return self.quantity * self.unit_price if self.unit_price is not None else None

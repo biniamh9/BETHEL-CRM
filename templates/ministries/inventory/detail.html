@@ -1,0 +1,29 @@
+{% extends "base_portal.html" %}{% load church %}
+{% block page_title %}{{ ministry.name }} inventory · {{ stock_form.inventory_year }}{% endblock %}
+{% block content %}
+<style>
+  .stock-document{background:#fff;color:#16213c;border:1px solid #d8d6cf;border-radius:12px;padding:32px}.stock-title{text-align:center;text-transform:uppercase;letter-spacing:.06em;margin:0 0 26px}.stock-meta{display:grid;grid-template-columns:1.4fr 1.2fr .8fr;gap:22px;margin-bottom:24px}.stock-meta div{border-bottom:1px solid #16213c;padding:5px 0}.stock-signature{margin-top:42px;display:grid;grid-template-columns:1fr .7fr;gap:40px}.stock-signature div{border-bottom:1px solid #16213c;min-height:34px}.stock-document table th,.stock-document table td{border:1px solid #aeb3bd}.stock-document table th{background:#eef1f6}.stock-document table{width:100%;border-collapse:collapse}.stock-document th,.stock-document td{padding:10px}.stock-actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
+  @media(max-width:700px){.stock-document{padding:18px}.stock-meta,.stock-signature{grid-template-columns:1fr}.stock-document .table-wrap{margin:0 -18px}.stock-document table{min-width:840px}}
+  @media print{.stock-actions,.portal-topbar,.side,.portal-menu-trigger,.messages,.sign-panel{display:none!important}.portal,.portal-main,.portal-content{display:block!important;margin:0!important;padding:0!important}.stock-document{border:0;border-radius:0;padding:0}.stock-title{font-size:22px}@page{size:landscape;margin:12mm}}
+</style>
+<div class="stock-actions">
+  <a class="btn btn-ghost btn-sm" href="{% url 'ministries:stock_inventory_hub' %}">← Inventory history</a>
+  <button class="btn btn-navy btn-sm" onclick="window.print()">Print form</button>
+  {% if can_edit and not stock_form.is_completed %}<a class="btn btn-ghost btn-sm" href="{% url 'ministries:stock_inventory_edit' ministry.slug stock_form.pk %}">Edit heading</a><a class="btn btn-primary btn-sm" href="{% url 'ministries:stock_inventory_item_new' ministry.slug stock_form.pk %}">+ Add item</a>{% endif %}
+  {% if user.is_church_admin and stock_form.is_completed %}<form method="post" action="{% url 'ministries:stock_inventory_reopen' ministry.slug stock_form.pk %}" onsubmit="return confirm('Reopen this signed form for corrections? The signature will be cleared.')">{% csrf_token %}<button class="btn btn-danger btn-sm">Reopen for correction</button></form>{% endif %}
+</div>
+
+<article class="stock-document">
+  <h1 class="stock-title">Stock Identification Form</h1>
+  <div class="stock-meta"><div><b>Ministry Name:</b> {{ ministry.name }}</div><div><b>Head Ministry:</b> {{ stock_form.head_ministry }}</div><div><b>Date:</b> {{ stock_form.inspection_date|date:"M j, Y" }}</div></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th style="width:52px">No.</th><th>Item Name</th><th style="width:90px">Quantity</th><th style="width:120px">Price<br><small>(if known)</small></th><th style="width:120px">Year of purchase</th><th>Remark</th>{% if can_edit and not stock_form.is_completed %}<th class="no-print" style="width:120px"></th>{% endif %}</tr></thead>
+    <tbody>{% for item in stock_form.items.all %}<tr><td class="num">{{ forloop.counter }}</td><td><b>{{ item.item_name }}</b></td><td class="num">{{ item.quantity }}</td><td class="num">{% if item.unit_price is not None %}${{ item.unit_price|floatformat:2 }}{% else %}—{% endif %}</td><td class="num">{{ item.purchase_year|default:"—" }}</td><td>{{ item.remark|default:"—"|linebreaksbr }}</td>{% if can_edit and not stock_form.is_completed %}<td class="no-print"><a href="{% url 'ministries:stock_inventory_item_edit' ministry.slug stock_form.pk item.pk %}">Edit</a> · <form method="post" action="{% url 'ministries:stock_inventory_item_delete' ministry.slug stock_form.pk item.pk %}" style="display:inline" onsubmit="return confirm('Remove this inventory item?')">{% csrf_token %}<button class="link-button" style="color:var(--danger)">Remove</button></form></td>{% endif %}</tr>{% empty %}<tr><td colspan="7" class="empty">No inventory items have been added.</td></tr>{% endfor %}</tbody>
+    <tfoot><tr><th colspan="3" style="text-align:right">Total known value</th><th class="num">${{ stock_form.total_known_value|floatformat:2 }}</th><th colspan="3">Prices not recorded are excluded.</th></tr></tfoot>
+  </table></div>
+  <div class="stock-signature"><div><b>Ministry Leader Signature:</b> {{ stock_form.leader_signature }}</div><div><b>Date signed:</b> {% if stock_form.signed_at %}{{ stock_form.signed_at|date:"M j, Y · g:i A" }}{% endif %}</div></div>
+  {% if stock_form.is_completed %}<p class="small muted" style="margin-top:12px">Digitally certified by {{ stock_form.signed_by|default:"recorded ministry leader" }}. System record: {{ stock_form.signed_at|date:"M j, Y g:i A" }}.</p>{% endif %}
+</article>
+
+{% if can_edit and not stock_form.is_completed %}<section class="panel sign-panel" style="margin-top:24px"><div class="panel-head"><div><span class="eyebrow">Final step</span><h3>Leader certification</h3></div><span class="badge">Draft</span></div><form method="post" action="{% url 'ministries:stock_inventory_sign' ministry.slug stock_form.pk %}" class="panel-body">{% csrf_token %}{% form_fields sign_form %}<p class="small muted">Signing locks the form. Only a church administrator can reopen it for corrections.</p><button class="btn btn-primary">Complete and sign annual inventory</button></form></section>{% endif %}
+{% endblock %}

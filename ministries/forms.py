@@ -4,7 +4,7 @@ from pathlib import Path
 from datetime import date
 
 from core.image_processing import ImageProcessingError, optimize_image_upload, validate_image_upload
-from .models import Activity, BirthdayCelebration, BirthdayWish, ChildProfile, GalleryAlbum, GalleryPhoto, Ministry, MinistryInquiry, MinistryMemberSpotlight, Participant, PromotionRecognition, StudentAchievement
+from .models import Activity, BirthdayCelebration, BirthdayWish, ChildProfile, GalleryAlbum, GalleryPhoto, Ministry, MinistryInquiry, MinistryMemberSpotlight, Participant, PromotionRecognition, StudentAchievement, StockIdentificationForm, StockIdentificationItem
 
 
 class DateInput(forms.DateInput):
@@ -73,6 +73,42 @@ class ParticipantForm(forms.ModelForm):
             "guardian_phone", "birth_year", "joined_on", "is_active", "notes",
         )
         widgets = {"joined_on": DateInput(), "notes": forms.Textarea(attrs={"rows": 3})}
+
+
+class StockIdentificationFormForm(forms.ModelForm):
+    class Meta:
+        model = StockIdentificationForm
+        fields = ("inventory_year", "head_ministry", "inspection_date")
+        widgets = {"inspection_date": DateInput()}
+
+    def clean_inventory_year(self):
+        year = self.cleaned_data["inventory_year"]
+        if year < 1900 or year > date.today().year + 1:
+            raise forms.ValidationError("Enter a year between 1900 and next year.")
+        return year
+
+
+class StockIdentificationItemForm(forms.ModelForm):
+    class Meta:
+        model = StockIdentificationItem
+        fields = ("item_name", "quantity", "unit_price", "purchase_year", "remark", "sort_order")
+        widgets = {"remark": forms.Textarea(attrs={"rows": 3})}
+
+    def clean_purchase_year(self):
+        year = self.cleaned_data.get("purchase_year")
+        if year and (year < 1800 or year > date.today().year + 1):
+            raise forms.ValidationError("Enter a valid purchase year, or leave it blank.")
+        return year
+
+
+class StockIdentificationSignForm(forms.Form):
+    leader_signature = forms.CharField(
+        max_length=160, label="Ministry leader signature",
+        help_text="Type your full name. The system records your account and signing time.",
+    )
+    certify = forms.BooleanField(
+        label="I certify that this inventory was checked and the information is accurate to the best of my knowledge."
+    )
 
 
 class MinistryMemberSpotlightForm(forms.ModelForm):

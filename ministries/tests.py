@@ -5,12 +5,13 @@ from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from accounts.models import MinistryAccessRequest, User
 from core.models import HeroImage
 from resources.models import Resource
 
-from .models import Activity, BirthdayCelebration, BirthdayReaction, BirthdayWish, ChildProfile, GalleryAlbum, GalleryPhoto, Ministry, MinistryAnnouncement, MinistryInquiry, MinistryInquiryResponse, MinistryMemberSpotlight, PromotionRecognition, StudentAchievement
+from .models import Activity, BirthdayCelebration, BirthdayReaction, BirthdayWish, ChildProfile, GalleryAlbum, GalleryPhoto, Ministry, MinistryAnnouncement, MinistryInquiry, MinistryInquiryResponse, MinistryMemberSpotlight, PromotionRecognition, StudentAchievement, StockIdentificationForm, StockIdentificationItem
 
 
 def test_jpeg(name="IMG_1234.jpg", size=(3000, 2200)):
@@ -818,3 +819,91 @@ class ChildYouthRecordsTests(TestCase):
         record = PromotionRecognition.objects.get()
         self.assertEqual(record.child, child)
         self.assertTrue(record.certificate_prepared)
+
+
+class StockIdentificationWorkflowTests(TestCase):
+    def setUp(self):
+        self.ministry = Ministry.objects.create(name="Choir Ministry", slug="choir-ministry", leader_display="Meron Tesfay")
+        self.other_ministry = Ministry.objects.create(name="Media Ministry", slug="media-ministry")
+        self.leader = User.objects.create_user("choirleader", password="Valid-Test-Pass-42", role=User.Role.LEADER)
+        self.other_leader = User.objects.create_user("medialeader", password="Valid-Test-Pass-42", role=User.Role.LEADER)
+        self.elder = User.objects.create_user("elderinventory", password="Valid-Test-Pass-42", role=User.Role.ELDER)
+        self.admin = User.objects.create_user("admininventory", password="Valid-Test-Pass-42", role=User.Role.ADMIN)
+        self.ministry.leaders.add(self.leader)
+        self.other_ministry.leaders.add(self.other_leader)
+
+    def create_form(self, ministry=None, status=StockIdentificationForm.Status.DRAFT):
+        return StockIdentificationForm.objects.create(
+            ministry=ministry or self.ministry, inventory_year=2027,
+            head_ministry="Meron Tesfay", inspection_date=date(2027, 1, 14),
+            created_by=self.leader, status=status,
+        )
+
+    def test_ministry_leader_creates_one_annual_form_and_adds_items(self):
+        self.client.force_login(self.leader)
+        create_url = reverse("ministries:stock_inventory_new", args=[self.ministry.slug])
+        response = self.client.post(create_url, {
+            "inventory_year": "2027", "head_ministry": "Meron Tesfay", "inspection_date": "2027-01-14",
+        })
+        record = StockIdentificationForm.objects.get()
+        self.assertRedirects(response, reverse("ministries:stock_inventory_detail", args=[self.ministry.slug, record.pk]))
+        response = self.client.post(reverse("ministries:stock_inventory_item_new", args=[self.ministry.slug, record.pk]), {
+            "item_name": "Wireless microphone", "quantity": "3", "unit_price": "125.50",
+            "purchase_year": "2025", "remark": "All tested and working", "sort_order": "1",
+        })
+        self.assertRedirects(response, reverse("ministries:stock_inventory_detail", args=[self.ministry.slug, record.pk]))
+        item = StockIdentificationItem.objects.get()
+        self.assertEqual(item.known_value, 376.50)
+        detail = self.client.get(reverse("ministries:stock_inventory_detail", args=[self.ministry.slug, record.pk]))
+        self.assertContains(detail, "Wireless microphone")
+        self.assertContains(detail, "$376.50")
+
+        duplicate = self.client.post(create_url, {
+            "inventory_year": "2027", "head_ministry": "Meron Tesfay", "inspection_date": "2027-02-01",
+        })
+        self.assertEqual(duplicate.status_code, 200)
+        self.assertContains(duplicate, "already has a Stock Identification Form")
+        self.assertEqual(StockIdentificationForm.objects.count(), 1)
+
+    def test_signing_locks_form_and_records_account(self):
+        record = self.create_form()
+        StockIdentificationItem.objects.create(stock_form=record, item_name="Keyboard", quantity=1)
+        self.client.force_login(self.leader)
+        response = self.client.post(reverse("ministries:stock_inventory_sign", args=[self.ministry.slug, record.pk]), {
+            "leader_signature": "Meron Tesfay", "certify": "on",
+        })
+        self.assertRedirects(response, reverse("ministries:stock_inventory_detail", args=[self.ministry.slug, record.pk]))
+        record.refresh_from_db()
+        self.assertTrue(record.is_completed)
+        self.assertEqual(record.signed_by, self.leader)
+        self.assertIsNotNone(record.signed_at)
+        blocked = self.client.post(reverse("ministries:stock_inventory_item_new", args=[self.ministry.slug, record.pk]), {
+            "item_name": "Should not save", "quantity": 1, "sort_order": 2,
+        })
+        self.assertRedirects(blocked, reverse("ministries:stock_inventory_detail", args=[self.ministry.slug, record.pk]))
+        self.assertEqual(record.items.count(), 1)
+
+    def test_permissions_allow_elders_to_review_but_only_assigned_leaders_to_edit(self):
+        record = self.create_form()
+        detail_url = reverse("ministries:stock_inventory_detail", args=[self.ministry.slug, record.pk])
+        edit_url = reverse("ministries:stock_inventory_edit", args=[self.ministry.slug, record.pk])
+        self.client.force_login(self.elder)
+        self.assertEqual(self.client.get(detail_url).status_code, 200)
+        self.assertEqual(self.client.get(edit_url).status_code, 403)
+        self.client.force_login(self.other_leader)
+        self.assertEqual(self.client.get(detail_url).status_code, 403)
+
+    def test_only_admin_can_reopen_signed_form(self):
+        record = self.create_form(status=StockIdentificationForm.Status.COMPLETED)
+        record.leader_signature = "Meron Tesfay"
+        record.signed_by = self.leader
+        record.signed_at = timezone.now()
+        record.save()
+        reopen_url = reverse("ministries:stock_inventory_reopen", args=[self.ministry.slug, record.pk])
+        self.client.force_login(self.leader)
+        self.assertEqual(self.client.post(reopen_url).status_code, 403)
+        self.client.force_login(self.admin)
+        self.assertRedirects(self.client.post(reopen_url), reverse("ministries:stock_inventory_detail", args=[self.ministry.slug, record.pk]))
+        record.refresh_from_db()
+        self.assertFalse(record.is_completed)
+        self.assertEqual(record.leader_signature, "")

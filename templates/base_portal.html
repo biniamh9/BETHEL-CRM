@@ -35,6 +35,7 @@
       {% endif %}
       {% if ems or user.can_manage_announcements %}<a href="{% url 'events:submission_list' %}" class="{% if '/portal/announcement-submissions/' in path %}on{% endif %}">{% include "partials/icon.html" with i="activities" %}{% if user.can_manage_announcements %}Ministry submissions{% else %}Submit announcement{% endif %}</a>{% endif %}
       {% if ems %}<a href="{% url 'ministries:inquiry_hub' %}" class="{% if '/portal/ministries/inquiries/' in path %}on{% endif %}">{% include "partials/icon.html" with i="user" %}Inquiry inbox</a>{% endif %}
+      {% if ms %}<a href="{% url 'ministries:stock_inventory_hub' %}" class="{% if '/portal/ministries/inventory/' in path or '/inventory/' in path %}on{% endif %}">{% include "partials/icon.html" with i="resources" %}Annual inventory</a>{% endif %}
       {% for m in ems %}{% if m.slug == 'youth-kids-ministry' %}<details class="side-group" {% if '/children/' in path or '/promotions/' in path %}open{% endif %}><summary>{% include "partials/icon.html" with i="team" %}Kids &amp; Youth records<span class="caret"></span></summary><div class="side-sub"><a href="{% url 'ministries:child_list' m.slug %}">Private roster</a><a href="{% url 'ministries:promotion_list' m.slug %}">Annual transfers</a></div></details>{% endif %}{% endfor %}
 
       <h4>Plan &amp; publish</h4>

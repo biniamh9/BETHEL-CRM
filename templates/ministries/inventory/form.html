@@ -1,0 +1,9 @@
+{% extends "base_portal.html" %}{% load church %}
+{% block page_title %}{% if stock_form %}Edit{% else %}New{% endif %} stock identification form{% endblock %}
+{% block content %}
+<div class="page-head c-{{ ministry.color }}"><div><span class="eyebrow" style="color:var(--c)">{{ ministry.name }}</span><h1>{% if stock_form %}Edit{% else %}Create{% endif %} Stock Identification Form</h1><p class="muted">Enter the annual inspection information. Inventory items are added on the next screen.</p></div></div>
+<form method="post" class="form-panel">{% csrf_token %}
+  <div class="panel"><div class="panel-body">{% form_fields form %}</div></div>
+  <div class="form-actions"><button class="btn btn-primary">Save and continue</button><a class="btn btn-ghost" href="{% if stock_form %}{% url 'ministries:stock_inventory_detail' ministry.slug stock_form.pk %}{% else %}{% url 'ministries:stock_inventory_hub' %}{% endif %}">Cancel</a></div>
+</form>
+{% endblock %}
