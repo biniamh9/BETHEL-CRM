@@ -203,6 +203,32 @@ class HeroImageManagementTest(TestCase):
         self.assertContains(public, hero.image_url)
         self.assertContains(public, "Families worshipping together")
 
+    def test_replacing_pastor_portrait_changes_its_public_url_and_content(self):
+        self.client.force_login(self.admin)
+        create = self.client.post(reverse("core:hero_edit", args=["about_pastor"]), {
+            "image": self.image_upload("pastor-one.png"),
+            "alt_text": "Pastor portrait",
+            "position": "center top",
+        })
+        self.assertRedirects(create, reverse("core:hero_manager"))
+        portrait = HeroImage.objects.get(placement="about_pastor")
+        first_url = portrait.image_url
+
+        output = BytesIO()
+        Image.new("RGB", (1200, 1800), "#7d2f2f").save(output, "PNG")
+        replacement = SimpleUploadedFile("pastor-two.png", output.getvalue(), content_type="image/png")
+        replace = self.client.post(reverse("core:hero_edit", args=["about_pastor"]), {
+            "image": replacement,
+            "alt_text": "Updated pastor portrait",
+            "position": "center top",
+        })
+        self.assertRedirects(replace, reverse("core:hero_manager"))
+        portrait.refresh_from_db()
+        self.assertNotEqual(first_url, portrait.image_url)
+        about = self.client.get(reverse("core:about"))
+        self.assertContains(about, portrait.image_url)
+        self.assertContains(about, "Updated pastor portrait")
+
 
 class SitePageContentManagementTest(TestCase):
     def setUp(self):

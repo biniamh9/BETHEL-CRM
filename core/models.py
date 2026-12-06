@@ -26,7 +26,13 @@ class HeroImage(models.Model):
 
     @property
     def image_url(self):
-        return reverse("core:hero_image", args=[self.pk])
+        url = reverse("core:hero_image", args=[self.pk])
+        # The database row (and therefore its path) is reused when an image is
+        # replaced. A timestamped URL prevents browsers and Vercel's edge cache
+        # from continuing to display the previous file after a successful save.
+        if self.updated_at:
+            return f"{url}?v={self.updated_at.strftime('%Y%m%d%H%M%S%f')}"
+        return url
 
 
 class SitePageContent(models.Model):

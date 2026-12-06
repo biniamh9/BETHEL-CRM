@@ -378,7 +378,9 @@ def hero_image(request, pk):
         raise Http404
     response = HttpResponse(bytes(hero.image_blob), content_type=hero.content_type)
     response["Content-Disposition"] = f'inline; filename="{hero.filename.replace(chr(34), "")}"'
-    response["Cache-Control"] = "public, max-age=3600"
+    # image_url carries an updated-at version, so this response may be cached
+    # aggressively without making replacements appear stale.
+    response["Cache-Control"] = "public, max-age=31536000, immutable"
     return response
 
 
