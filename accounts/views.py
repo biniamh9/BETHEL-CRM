@@ -60,12 +60,24 @@ def team_list(request):
 @admin_required
 def team_edit(request, pk=None):
     member = get_object_or_404(User, pk=pk) if pk else None
-    form = TeamMemberForm(request.POST or None, instance=member)
+    form = TeamMemberForm(request.POST or None, request.FILES or None, instance=member)
     if request.method == "POST" and form.is_valid():
         saved = form.save()
         messages.success(request, f"Saved login for {saved}.")
         return redirect("accounts:team")
     return render(request, "accounts/team_form.html", {"form": form, "member": member})
+
+
+def leadership_photo(request, pk):
+    elder = get_object_or_404(User, pk=pk, is_active=True, role=User.Role.ELDER)
+    if not elder.leadership_photo_blob or elder.leadership_photo_content_type not in {"image/jpeg", "image/png", "image/webp"}:
+        raise Http404
+    response = HttpResponse(bytes(elder.leadership_photo_blob), content_type=elder.leadership_photo_content_type)
+    response["Content-Disposition"] = f'inline; filename="{elder.leadership_photo_filename.replace(chr(34), "")}"'
+    # The account URL is stable when an administrator replaces the portrait,
+    # so require revalidation to avoid displaying a stale elder photo.
+    response["Cache-Control"] = "public, max-age=0, must-revalidate"
+    return response
 
 
 @admin_required

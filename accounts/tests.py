@@ -1,5 +1,9 @@
+from io import BytesIO
+
+from PIL import Image
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -67,6 +71,38 @@ class ChurchMemberCardTests(TestCase):
         self.client.force_login(self.other_user)
         response = self.client.get(reverse("accounts:my_member_card"))
         self.assertContains(response, "not linked to a member record")
+
+    def test_about_page_shows_elder_placeholder_and_admin_can_upload_portrait(self):
+        elder = User.objects.create_user(
+            "elderprofile", password="Valid-Test-Pass-42", role=User.Role.ELDER,
+            first_name="Example", last_name="Elder", title="Elder / Secretary",
+        )
+        about = self.client.get(reverse("core:about"))
+        self.assertContains(about, "Meet our elders")
+        self.assertContains(about, "Example Elder")
+        self.assertContains(about, "elder-photo-placeholder")
+
+        output = BytesIO()
+        Image.new("RGB", (1200, 1500), "#31504c").save(output, "JPEG")
+        portrait = SimpleUploadedFile("elder.jpg", output.getvalue(), content_type="image/jpeg")
+        self.client.force_login(self.admin)
+        response = self.client.post(reverse("accounts:team_edit", args=[elder.pk]), {
+            "first_name": elder.first_name, "last_name": elder.last_name,
+            "username": elder.username, "email": "", "phone": "",
+            "role": User.Role.ELDER, "title": elder.title, "is_active": "on",
+            "leadership_message": "Serving through prayer and faithful care.",
+            "leadership_photo": portrait,
+        })
+        self.assertRedirects(response, reverse("accounts:team"))
+        elder.refresh_from_db()
+        self.assertTrue(elder.leadership_photo_blob)
+        self.assertLess(len(elder.leadership_photo_blob), 1024 * 1024)
+        about = self.client.get(reverse("core:about"))
+        self.assertContains(about, elder.leadership_photo_url)
+        self.assertContains(about, "Serving through prayer and faithful care.")
+        image = self.client.get(elder.leadership_photo_url)
+        self.assertEqual(image.status_code, 200)
+        self.assertEqual(image["Content-Type"], "image/jpeg")
 
     def test_wallet_builder_creates_signed_pkpass_bundle(self):
         import base64

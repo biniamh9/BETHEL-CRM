@@ -29,12 +29,26 @@ class User(AbstractUser):
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.MEMBER)
     title = models.CharField(max_length=80, blank=True, help_text="Shown on the team page, e.g. 'Elder / Secretary'.")
     phone = models.CharField(max_length=30, blank=True)
+    leadership_message = models.TextField(
+        blank=True, max_length=700,
+        help_text="A short public introduction shown on the About page for active elders.",
+    )
+    leadership_photo_blob = models.BinaryField(blank=True, default=b"", editable=False)
+    leadership_photo_content_type = models.CharField(max_length=30, blank=True, editable=False)
+    leadership_photo_filename = models.CharField(max_length=180, blank=True, editable=False)
 
     class Meta:
         ordering = ["first_name", "last_name"]
 
     def __str__(self):
         return self.get_full_name() or self.username
+
+    @property
+    def leadership_photo_url(self):
+        if not self.pk or not self.leadership_photo_blob:
+            return ""
+        from django.urls import reverse
+        return reverse("accounts:leadership_photo", args=[self.pk])
 
     # ---- permission helpers used across the site ----
     @property

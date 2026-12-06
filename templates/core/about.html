@@ -31,4 +31,23 @@
     <article><span class="eyebrow gold">Our pastor</span><h2>{{ page_content.about.pastor_name }}</h2><p class="page-lead">{{ page_content.about.pastor_intro }}</p><div>{{ page_content.about.pastor_biography|linebreaks }}</div><a class="btn btn-gold" href="{% url 'core:visit' %}">Come worship with us</a></article>
   </div>
 </section>
+{% if elders %}
+<section class="elders-section" aria-labelledby="elders-heading">
+  <div class="wrap public-section">
+    <header class="section-heading split-heading">
+      <div><span class="eyebrow">Pastoral care &amp; leadership</span><h2 id="elders-heading">Meet our elders.</h2></div>
+      <p>Our elders serve the congregation through prayer, biblical guidance, pastoral care, and shared responsibility for the life of the church.</p>
+    </header>
+    <div class="elder-card-grid">
+      {% for elder in elders %}
+      <article class="elder-card">
+        {% if elder.leadership_photo_blob %}<img src="{{ elder.leadership_photo_url }}" alt="Portrait of {{ elder.get_full_name|default:'Church elder' }}" loading="lazy">
+        {% else %}<div class="elder-photo-placeholder" role="img" aria-label="Portrait placeholder for {{ elder.get_full_name|default:'Church elder' }}"><span>{{ elder.first_name|first|upper|default:"E" }}{{ elder.last_name|first|upper }}</span></div>{% endif %}
+        <div><span class="eyebrow">{{ elder.title|default:"Elder" }}</span><h3>{{ elder.get_full_name|default:"Church elder" }}</h3><p>{{ elder.leadership_message|default:"Serving our church family through prayer, wisdom, care, and faithful leadership." }}</p></div>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
 {% endblock %}

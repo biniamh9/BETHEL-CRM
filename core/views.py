@@ -96,7 +96,8 @@ def home(request):
 
 
 def about(request):
-    return render(request, "core/about.html")
+    elders = User.objects.filter(is_active=True, role=User.Role.ELDER).order_by("first_name", "last_name")
+    return render(request, "core/about.html", {"elders": elders})
 
 
 def visit(request):

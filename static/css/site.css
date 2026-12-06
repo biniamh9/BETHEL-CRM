@@ -765,6 +765,18 @@ tbody tr:hover { background: #fcfaf6; }
 .pastor-story .page-lead { color: #fff; }
 .pastor-story article > p:not(.page-lead) { color: rgba(255,255,255,.7); line-height: 1.8; }
 .pastor-story .btn { margin-top: 18px; }
+.elders-section { padding: clamp(72px,9vw,125px) 0; background: #f4f0e8; }
+.elder-card-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 22px; margin-top: 44px; }
+.elder-card { overflow: hidden; border: 1px solid #d7d0c3; background: #fff; box-shadow: 0 18px 45px rgba(16,25,45,.07); }
+.elder-card > img,.elder-photo-placeholder { display: grid; width: 100%; aspect-ratio: 4/5; place-items: center; object-fit: cover; object-position: center top; }
+.elder-photo-placeholder { background: linear-gradient(145deg,#10192d,#31504c); color: #e8bd52; }
+.elder-photo-placeholder span { display: grid; width: 105px; height: 105px; place-items: center; border: 1px solid rgba(255,255,255,.35); border-radius: 50%; font: 700 2.5rem var(--serif); }
+.elder-card > div:last-child { padding: 25px; }
+.elder-card h3 { margin: .35em 0 .5em; font: 700 1.75rem/1.05 var(--serif); color: #10192d; }
+.elder-card p { margin: 0; color: var(--muted); line-height: 1.7; }
+.elder-form-preview img { display: block; width: 150px; aspect-ratio: 4/5; margin: 0 0 20px; border-radius: 8px; object-fit: cover; object-position: center top; }
+@media(max-width:900px){.elder-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.elder-card-grid{grid-template-columns:1fr}.elder-card{display:grid;grid-template-columns:115px 1fr}.elder-card>img,.elder-photo-placeholder{height:100%;min-height:190px;aspect-ratio:auto}.elder-photo-placeholder span{width:65px;height:65px;font-size:1.5rem}.elder-card>div:last-child{padding:20px 18px}.elder-card h3{font-size:1.45rem}}
 .schedule-stack { border-top: 3px solid var(--gold); }
 .schedule-stack article { display: grid; grid-template-columns: 115px 1fr; gap: 30px; padding: 30px 0; border-bottom: 1px solid #d8d1c4; }
 .schedule-stack time { color: var(--maroon); font-size: .7rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }

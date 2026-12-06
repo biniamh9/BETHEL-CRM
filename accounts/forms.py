@@ -3,6 +3,7 @@ from django.contrib.auth.forms import UserCreationForm
 from django.db.models import Q
 
 from ministries.models import Ministry
+from core.image_processing import ImageProcessingError, optimize_image_upload, validate_image_upload
 
 from .models import ChurchMember, MinistryAccessRequest, User
 
@@ -76,10 +77,20 @@ class TeamMemberForm(forms.ModelForm):
         widget=forms.PasswordInput(render_value=False), required=False,
         help_text="Set a temporary password. Leave blank when editing to keep the current one.",
     )
+    leadership_photo = forms.FileField(
+        required=False, label="Public elder portrait",
+        help_text="Optional JPG, PNG, or WebP. Used only when this account is an active Elder and automatically optimized below 1 MB.",
+        widget=forms.ClearableFileInput(attrs={"accept": "image/jpeg,image/png,image/webp", "data-optimize-image": "1"}),
+    )
+    remove_leadership_photo = forms.BooleanField(required=False, label="Remove public elder portrait and use the placeholder")
 
     class Meta:
         model = User
-        fields = ("first_name", "last_name", "username", "email", "phone", "role", "title", "is_active")
+        fields = (
+            "first_name", "last_name", "username", "email", "phone", "role", "title",
+            "leadership_message", "is_active",
+        )
+        widgets = {"leadership_message": forms.Textarea(attrs={"rows": 4})}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -96,10 +107,30 @@ class TeamMemberForm(forms.ModelForm):
             validate_password(pw, self.instance)
         return pw
 
+    def clean_leadership_photo(self):
+        upload = self.cleaned_data.get("leadership_photo")
+        if not upload:
+            return upload
+        try:
+            validate_image_upload(upload)
+            self.optimized_leadership_photo = optimize_image_upload(upload)
+        except ImageProcessingError as exc:
+            raise forms.ValidationError(str(exc)) from exc
+        return upload
+
     def save(self, commit=True):
         user = super().save(commit=False)
         if self.cleaned_data.get("password"):
             user.set_password(self.cleaned_data["password"])
+        if self.cleaned_data.get("remove_leadership_photo"):
+            user.leadership_photo_blob = b""
+            user.leadership_photo_content_type = ""
+            user.leadership_photo_filename = ""
+        elif self.cleaned_data.get("leadership_photo"):
+            data, filename, content_type = self.optimized_leadership_photo
+            user.leadership_photo_blob = data
+            user.leadership_photo_filename = filename
+            user.leadership_photo_content_type = content_type
         if commit:
             user.save()
             user.led_ministries.set(self.cleaned_data["ministries"])
