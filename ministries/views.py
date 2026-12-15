@@ -22,11 +22,12 @@ from .forms import (
     ChildProfileForm, MinistryInquiryResponseForm, PromotionRecognitionForm, StudentAchievementForm, YouthRosterImportForm,
     StockIdentificationFormForm, StockIdentificationItemForm, StockIdentificationSignForm,
 )
-from .models import Activity, BirthdayCelebration, BirthdayReaction, BirthdayWish, ChildProfile, GalleryAlbum, GalleryPhoto, Ministry, MinistryAnnouncement, MinistryInquiry, MinistryInquiryResponse, MinistryMemberSpotlight, Participant, PromotionRecognition, StudentAchievement, StockIdentificationForm, StockIdentificationItem
+from .models import Activity, BirthdayCelebration, BirthdayReaction, BirthdayWish, ChildProfile, GalleryAlbum, GalleryPhoto, InquiryBlockRule, Ministry, MinistryAnnouncement, MinistryInquiry, MinistryInquiryResponse, MinistryMemberSpotlight, Participant, PromotionRecognition, StudentAchievement, StockIdentificationForm, StockIdentificationItem
 from .forms import validate_gallery_image
 from core.image_processing import ImageProcessingError, automatic_caption, optimize_image_upload
 from .response_drafting import prepare_inquiry_response
 from .roster_import import parse_roster
+from .spam import assess_inquiry, client_ip_hash, create_block_rules
 
 ACTIVITY_IMAGE_EXTENSIONS = {".gif", ".jpeg", ".jpg", ".png", ".webp"}
 
@@ -148,6 +149,17 @@ def public_ministry_inquiry(request, slug, kind):
             inquiry = form.save(commit=False)
             inquiry.ministry = ministry
             inquiry.kind = kind
+            inquiry.source_ip_hash = client_ip_hash(request)
+            assessment = assess_inquiry(
+                email=inquiry.email, message=inquiry.message, ip_hash=inquiry.source_ip_hash,
+            )
+            if assessment.blocked:
+                messages.success(request, "Thank you. Your message was sent securely to the ministry team.")
+                return redirect(ministry.get_public_url())
+            inquiry.spam_score = assessment.score
+            inquiry.spam_reason = assessment.reason
+            if assessment.score >= 6:
+                inquiry.status = MinistryInquiry.Status.SPAM
             inquiry.save()
             messages.success(request, "Thank you. Your message was sent securely to the ministry team.")
             return redirect(ministry.get_public_url())
@@ -598,6 +610,7 @@ def inquiry_hub(request):
         inquiries = inquiries.filter(status=status)
     else:
         status = ""
+        inquiries = inquiries.exclude(status=MinistryInquiry.Status.SPAM)
     if ministry_slug and ministries.filter(slug=ministry_slug).exists():
         inquiries = inquiries.filter(ministry__slug=ministry_slug)
     else:
@@ -621,12 +634,47 @@ def inquiry_list(request, slug):
         inquiries = inquiries.filter(status=status)
     else:
         status = ""
+        inquiries = inquiries.exclude(status=MinistryInquiry.Status.SPAM)
     return render(request, "ministries/inquiry_list.html", {
         "ministry": ministry,
         "inquiries": inquiries,
         "current_status": status,
         "statuses": MinistryInquiry.Status.choices,
     })
+
+
+@login_required
+@require_POST
+def inquiry_mark_spam(request, slug, pk):
+    ministry = _get_ministry(request, slug, edit=True)
+    inquiry = get_object_or_404(MinistryInquiry, pk=pk, ministry=ministry)
+    create_block_rules(inquiry, request.user)
+    inquiry.status = MinistryInquiry.Status.SPAM
+    inquiry.spam_score = max(inquiry.spam_score, 100)
+    inquiry.spam_reason = "Manually marked as spam and blocked"
+    inquiry.save(update_fields=["status", "spam_score", "spam_reason", "updated_at"])
+    messages.success(request, "Spam blocked. Future messages from this sender, network, or advertised website will be filtered.")
+    return redirect("ministries:inquiry_hub")
+
+
+@login_required
+def inquiry_blocklist(request):
+    if not request.user.is_church_admin:
+        raise PermissionDenied
+    rules = InquiryBlockRule.objects.filter(is_active=True).select_related("created_by")
+    return render(request, "ministries/inquiry_blocklist.html", {"rules": rules})
+
+
+@login_required
+@require_POST
+def inquiry_unblock(request, pk):
+    if not request.user.is_church_admin:
+        raise PermissionDenied
+    rule = get_object_or_404(InquiryBlockRule, pk=pk)
+    rule.is_active = False
+    rule.save(update_fields=["is_active"])
+    messages.success(request, "Block removed.")
+    return redirect("ministries:inquiry_blocklist")
 
 
 @login_required

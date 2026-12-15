@@ -1,0 +1,6 @@
+{% extends "base_portal.html" %}
+{% block page_title %}Blocked inquiry senders{% endblock %}
+{% block content %}
+<div class="page-head"><div><a class="back" href="{% url 'ministries:inquiry_hub' %}">← Inquiry inbox</a><span class="eyebrow">Spam protection</span><h1>Blocked senders</h1><p class="muted">These email addresses, privacy-safe network fingerprints, and advertised websites are rejected before reaching ministry leaders.</p></div></div>
+<section class="panel"><div class="table-wrap"><table><thead><tr><th>Type</th><th>Blocked value</th><th>Reason</th><th>Added</th><th></th></tr></thead><tbody>{% for rule in rules %}<tr><td>{{ rule.get_kind_display }}</td><td>{% if rule.kind == 'ip_hash' %}Protected network fingerprint{% else %}{{ rule.value }}{% endif %}</td><td>{{ rule.reason|default:"Manually blocked" }}</td><td>{{ rule.created_at|date:"M j, Y" }}</td><td><form method="post" action="{% url 'ministries:inquiry_unblock' rule.pk %}">{% csrf_token %}<button class="btn btn-ghost btn-sm" type="submit">Unblock</button></form></td></tr>{% empty %}<tr><td colspan="5">No active blocks.</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}

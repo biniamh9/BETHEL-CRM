@@ -1,7 +1,7 @@
 {% extends "base_portal.html" %}
 {% block page_title %}Inquiry inbox{% endblock %}
 {% block content %}
-<div class="page-head"><div><span class="eyebrow">Ministry communication</span><h1>Inquiry inbox</h1><p class="muted">Messages from people who want to connect, join a ministry, or learn more.</p></div></div>
+<div class="page-head"><div><span class="eyebrow">Ministry communication</span><h1>Inquiry inbox</h1><p class="muted">Messages from people who want to connect, join a ministry, or learn more. Suspected spam is kept out of this view.</p></div><div class="page-actions"><a class="btn btn-ghost btn-sm" href="?status=spam">Review spam</a>{% if request.user.is_church_admin %}<a class="btn btn-ghost btn-sm" href="{% url 'ministries:inquiry_blocklist' %}">Blocked senders</a>{% endif %}</div></div>
 <form method="get" class="filters inquiry-hub-filters">
   <label><span>Ministry</span><select name="ministry" onchange="this.form.submit()"><option value="">All ministries</option>{% for ministry in ministries %}<option value="{{ ministry.slug }}" {% if current_ministry == ministry.slug %}selected{% endif %}>{{ ministry.name }}</option>{% endfor %}</select></label>
   <label><span>Status</span><select name="status" onchange="this.form.submit()"><option value="">All statuses</option>{% for value,label in statuses %}<option value="{{ value }}" {% if current_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>

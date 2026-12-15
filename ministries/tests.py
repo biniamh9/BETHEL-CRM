@@ -11,7 +11,7 @@ from accounts.models import MinistryAccessRequest, User
 from core.models import HeroImage
 from resources.models import Resource
 
-from .models import Activity, BirthdayCelebration, BirthdayReaction, BirthdayWish, ChildProfile, GalleryAlbum, GalleryPhoto, Ministry, MinistryAnnouncement, MinistryInquiry, MinistryInquiryResponse, MinistryMemberSpotlight, PromotionRecognition, StudentAchievement, StockIdentificationForm, StockIdentificationItem
+from .models import Activity, BirthdayCelebration, BirthdayReaction, BirthdayWish, ChildProfile, GalleryAlbum, GalleryPhoto, InquiryBlockRule, Ministry, MinistryAnnouncement, MinistryInquiry, MinistryInquiryResponse, MinistryMemberSpotlight, PromotionRecognition, StudentAchievement, StockIdentificationForm, StockIdentificationItem
 
 
 def test_jpeg(name="IMG_1234.jpg", size=(3000, 2200)):
@@ -409,6 +409,16 @@ class PublicMinistryTests(TestCase):
         self.assertEqual(set(MinistryInquiry.objects.values_list("status", flat=True)), {"pending"})
         self.assertEqual(MinistryInquiry.objects.get(kind="join").area_interest, "Community service")
 
+    def test_promotional_link_spam_is_quarantined(self):
+        response = self.client.post(
+            reverse("public_ministries:contact", args=[self.ministry.slug]),
+            {"name": "Promoter", "email": "sales@example.com", "message": "Buy now from our shop. We restock after payment. Visit https://spam-shop.example"},
+        )
+        self.assertRedirects(response, self.ministry.get_public_url())
+        inquiry = MinistryInquiry.objects.get(email="sales@example.com")
+        self.assertEqual(inquiry.status, MinistryInquiry.Status.SPAM)
+        self.assertGreaterEqual(inquiry.spam_score, 6)
+
 
 class BirthdayWallTests(TestCase):
     def setUp(self):
@@ -657,6 +667,27 @@ class PublicMinistryWorkflowTests(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ["student@example.com"])
         self.assertEqual(mail.outbox[0].reply_to, ["leader@example.com"])
+
+    def test_leader_can_mark_spam_and_future_matching_messages_are_rejected(self):
+        leader = User.objects.create_user("spamleader", password="Valid-Test-Pass-42", role=User.Role.LEADER)
+        leader.led_ministries.add(self.ministry)
+        inquiry = MinistryInquiry.objects.create(
+            ministry=self.ministry, kind="contact", name="Spammer", email="spam@example.com",
+            message="Visit https://bad.example today", source_ip_hash="fingerprint",
+        )
+        self.client.force_login(leader)
+        response = self.client.post(reverse("ministries:inquiry_mark_spam", args=[self.ministry.slug, inquiry.pk]))
+        self.assertRedirects(response, reverse("ministries:inquiry_hub"))
+        inquiry.refresh_from_db()
+        self.assertEqual(inquiry.status, MinistryInquiry.Status.SPAM)
+        self.assertTrue(InquiryBlockRule.objects.filter(kind="email", value="spam@example.com", is_active=True).exists())
+        self.assertTrue(InquiryBlockRule.objects.filter(kind="link_domain", value="bad.example", is_active=True).exists())
+        self.client.logout()
+        self.client.post(
+            reverse("public_ministries:contact", args=[self.ministry.slug]),
+            {"name": "Again", "email": "spam@example.com", "message": "A normal-looking follow-up"},
+        )
+        self.assertEqual(MinistryInquiry.objects.filter(email="spam@example.com").count(), 1)
 
     def test_inquiry_inbox_is_limited_to_authorized_ministry_leaders(self):
         leader = User.objects.create_user("scopedleader", password="Valid-Test-Pass-42", role=User.Role.LEADER)

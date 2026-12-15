@@ -91,6 +91,7 @@ class MinistryInquiry(models.Model):
         CONTACTED = "contacted", "Contacted"
         APPROVED = "approved", "Approved"
         DECLINED = "declined", "Declined"
+        SPAM = "spam", "Spam"
 
     ministry = models.ForeignKey(Ministry, on_delete=models.CASCADE, related_name="inquiries")
     kind = models.CharField(max_length=10, choices=Kind.choices)
@@ -100,6 +101,9 @@ class MinistryInquiry(models.Model):
     area_interest = models.CharField(max_length=160, blank=True)
     message = models.TextField()
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING, db_index=True)
+    spam_score = models.PositiveSmallIntegerField(default=0, editable=False)
+    spam_reason = models.CharField(max_length=255, blank=True, editable=False)
+    source_ip_hash = models.CharField(max_length=64, blank=True, db_index=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -109,6 +113,27 @@ class MinistryInquiry(models.Model):
 
     def __str__(self):
         return f"{self.get_kind_display()}: {self.name} — {self.ministry}"
+
+
+class InquiryBlockRule(models.Model):
+    class Kind(models.TextChoices):
+        EMAIL = "email", "Email address"
+        IP_HASH = "ip_hash", "Network fingerprint"
+        LINK_DOMAIN = "link_domain", "Advertised website"
+
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    value = models.CharField(max_length=255)
+    reason = models.CharField(max_length=255, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+
+    class Meta:
+        ordering = ["kind", "value"]
+        constraints = [models.UniqueConstraint(fields=["kind", "value"], name="unique_inquiry_block_rule")]
+
+    def __str__(self):
+        return f"{self.get_kind_display()}: {self.value}"
 
 
 class MinistryInquiryResponse(models.Model):
