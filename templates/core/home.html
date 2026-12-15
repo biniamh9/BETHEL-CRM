@@ -27,7 +27,14 @@
   <div class="wrap daily-word-card" data-daily-word>
     <header class="daily-word-head">
       <div><span class="eyebrow gold">Daily word</span><span class="daily-word-date">{{ daily_verse.display_date|date:"F j" }}</span></div>
-      {% if daily_verse.english_verse_text %}<div class="daily-word-tabs" role="tablist" aria-label="Bible verse language"><button type="button" class="is-active" role="tab" aria-selected="true" data-verse-tab="ti">ትግርኛ</button><button type="button" role="tab" aria-selected="false" data-verse-tab="en">English</button></div>{% endif %}
+      <div class="daily-word-head-actions">
+        <nav class="daily-word-nav" aria-label="Browse daily Bible verses">
+          {% if previous_daily_verse %}<a href="?verse={{ previous_daily_verse.display_date|date:'Y-m-d' }}#daily-word-title" aria-label="Previous daily verse on {{ previous_daily_verse.display_date|date:'F j' }}">← <span>Previous</span></a>{% else %}<span class="is-disabled">← <span>Previous</span></span>{% endif %}
+          {% if not viewing_latest_daily_verse %}<a href="{% url 'core:home' %}#daily-word-title">Today</a>{% endif %}
+          {% if next_daily_verse %}<a href="?verse={{ next_daily_verse.display_date|date:'Y-m-d' }}#daily-word-title" aria-label="Next daily verse on {{ next_daily_verse.display_date|date:'F j' }}"><span>Next</span> →</a>{% else %}<span class="is-disabled"><span>Next</span> →</span>{% endif %}
+        </nav>
+        {% if daily_verse.english_verse_text %}<div class="daily-word-tabs" role="tablist" aria-label="Bible verse language"><button type="button" class="is-active" role="tab" aria-selected="true" data-verse-tab="ti">ትግርኛ</button><button type="button" role="tab" aria-selected="false" data-verse-tab="en">English</button></div>{% endif %}
+      </div>
     </header>
     <div class="daily-word-copy" data-verse-panel="ti">
       <blockquote id="daily-word-title" lang="ti">“{{ daily_verse.verse_text }}”</blockquote>
@@ -37,10 +44,17 @@
       <blockquote lang="en">“{{ daily_verse.english_verse_text }}”</blockquote>
       <strong>{{ daily_verse.english_reference|default:daily_verse.reference }}</strong>
     </div>{% endif %}
-    {% if daily_verse.reflection %}<details class="daily-word-reflection"><summary>Pastor’s reflection</summary><p>{{ daily_verse.reflection|linebreaksbr }}</p></details>{% endif %}
+    <footer class="daily-word-footer">
+      {% if daily_verse.reflection %}<details class="daily-word-reflection"><summary>Pastor’s reflection</summary><p>{{ daily_verse.reflection|linebreaksbr }}</p></details>{% endif %}
+      <div class="daily-word-share" aria-label="Share this daily Bible verse">
+        <button type="button" data-daily-share><span aria-hidden="true">↗</span> Share verse</button>
+        <button type="button" data-daily-copy>Copy</button>
+        <span data-daily-share-status role="status" aria-live="polite"></span>
+      </div>
+    </footer>
   </div>
 </section>
-{% if daily_verse.english_verse_text %}<script>document.querySelectorAll('[data-daily-word]').forEach(function(card){card.querySelectorAll('[data-verse-tab]').forEach(function(button){button.addEventListener('click',function(){var language=button.dataset.verseTab;card.querySelectorAll('[data-verse-tab]').forEach(function(item){var active=item===button;item.classList.toggle('is-active',active);item.setAttribute('aria-selected',active?'true':'false')});card.querySelectorAll('[data-verse-panel]').forEach(function(panel){panel.hidden=panel.dataset.versePanel!==language})})})});</script>{% endif %}
+<script>document.querySelectorAll('[data-daily-word]').forEach(function(card){card.querySelectorAll('[data-verse-tab]').forEach(function(button){button.addEventListener('click',function(){var language=button.dataset.verseTab;card.querySelectorAll('[data-verse-tab]').forEach(function(item){var active=item===button;item.classList.toggle('is-active',active);item.setAttribute('aria-selected',active?'true':'false')});card.querySelectorAll('[data-verse-panel]').forEach(function(panel){panel.hidden=panel.dataset.versePanel!==language})})});var status=card.querySelector('[data-daily-share-status]');function verseText(){var panel=card.querySelector('[data-verse-panel]:not([hidden])');return panel.querySelector('blockquote').textContent.trim()+'\n— '+panel.querySelector('strong').textContent.trim()+'\n\nBethel Eritrean Church'}function verseUrl(){return window.location.origin+window.location.pathname+'?verse={{ daily_verse.display_date|date:"Y-m-d" }}#daily-word-title'}card.querySelector('[data-daily-share]').addEventListener('click',function(){window.bethelShare({title:'Daily Bible verse · Bethel Eritrean Church',text:verseText(),url:verseUrl(),status:status})});card.querySelector('[data-daily-copy]').addEventListener('click',async function(){var value=verseText()+'\n'+verseUrl();try{await navigator.clipboard.writeText(value);status.textContent='Verse and link copied.'}catch(error){window.prompt('Copy this verse:',value)}})});</script>
 {% endif %}
 
 {% if featured_event %}

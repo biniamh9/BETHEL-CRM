@@ -692,6 +692,11 @@ tbody tr:hover { background: #fcfaf6; }
 .daily-word-card { max-width:1060px; padding:clamp(22px,3.2vw,38px); border:1px solid rgba(255,255,255,.14); border-radius:22px; background:rgba(7,17,35,.28); box-shadow:0 18px 48px rgba(4,10,24,.16); }
 .daily-word-head { display:flex; align-items:center; justify-content:space-between; gap:20px; padding-bottom:18px; border-bottom:1px solid rgba(255,255,255,.14); }
 .daily-word-head > div:first-child { display:flex; align-items:center; gap:12px; }
+.daily-word-head-actions { display:flex; align-items:center; gap:14px; }
+.daily-word-nav { display:flex; align-items:center; gap:4px; }
+.daily-word-nav a,.daily-word-nav>span { padding:7px 9px; border-radius:999px; color:rgba(255,255,255,.76); font-size:.7rem; font-weight:750; white-space:nowrap; }
+.daily-word-nav a:hover { color:#14213a; background:#fff; }
+.daily-word-nav .is-disabled { opacity:.3; }
 .daily-word-date { color:rgba(255,255,255,.62); font-size:.72rem; font-weight:750; letter-spacing:.11em; text-transform:uppercase; }
 .daily-word-tabs { display:inline-flex; gap:3px; padding:3px; border:1px solid rgba(255,255,255,.14); border-radius:999px; background:rgba(0,0,0,.16); }
 .daily-word-tabs button { padding:7px 13px; border:0; border-radius:999px; color:rgba(255,255,255,.7); background:transparent; font:700 .75rem/1.1 var(--sans); cursor:pointer; }
@@ -700,9 +705,15 @@ tbody tr:hover { background: #fcfaf6; }
 .daily-word-copy[hidden] { display:none; }
 .daily-word-copy blockquote { margin:0 0 12px; color:#fff; font:500 clamp(1.45rem,2.35vw,2.55rem)/1.35 var(--serif); letter-spacing:-.012em; text-wrap:pretty; }
 .daily-word-copy > strong { color:#f0d486; font-size:.76rem; letter-spacing:.11em; text-transform:uppercase; }
-.daily-word-reflection { margin-top:18px; padding-top:15px; border-top:1px solid rgba(255,255,255,.14); }
+.daily-word-footer { display:flex; align-items:flex-start; justify-content:space-between; gap:22px; margin-top:18px; padding-top:15px; border-top:1px solid rgba(255,255,255,.14); }
+.daily-word-reflection { flex:1; }
 .daily-word-reflection summary { width:max-content; color:rgba(255,255,255,.78); font-size:.76rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; cursor:pointer; }
 .daily-word-reflection p { max-width:780px; margin:12px 0 0; color:rgba(255,255,255,.72); line-height:1.65; }
+.daily-word-share { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px; }
+.daily-word-share button { padding:8px 12px; border:1px solid rgba(255,255,255,.22); border-radius:999px; color:rgba(255,255,255,.88); background:rgba(255,255,255,.06); font:750 .72rem/1 var(--sans); cursor:pointer; }
+.daily-word-share button:first-child { color:#14213a; border-color:#f2d27c; background:#f2d27c; }
+.daily-word-share button:hover { transform:translateY(-1px); background:#fff; color:#14213a; }
+.daily-word-share [role="status"] { width:100%; min-height:1em; color:rgba(255,255,255,.64); font-size:.68rem; text-align:right; }
 .featured-event { width: min(1320px,calc(100% - 48px)); min-height: 580px; display: grid; grid-template-columns: minmax(0,1.04fr) minmax(420px,.96fr); margin: clamp(48px,6vw,88px) auto; overflow: hidden; background: #10192d; color: #fff; box-shadow: 0 26px 75px rgba(15,24,43,.14); }
 .featured-event-art { min-height: 580px; background-color: #17243b; background-position: center; background-repeat: no-repeat; background-size: contain; }
 .featured-event-art.generated { background: linear-gradient(135deg,color-mix(in srgb,var(--c,#c89628) 38%,#17243b),#0b1222); }
@@ -859,7 +870,7 @@ tbody tr:hover { background: #fcfaf6; }
   .value-grid { grid-template-columns: repeat(2,1fr); }
 }
 @media (max-width: 700px) {
-  .daily-word { padding:18px 0; }.daily-word-card { width:calc(100% - 24px); padding:20px 18px; border-radius:16px; }.daily-word-head { align-items:flex-start; flex-direction:column; gap:12px; }.daily-word-copy blockquote { font-size:clamp(1.35rem,6.2vw,1.85rem); line-height:1.45; }.daily-word-tabs { width:100%; }.daily-word-tabs button { flex:1; }
+  .daily-word { padding:18px 0; }.daily-word-card { width:calc(100% - 24px); padding:20px 18px; border-radius:16px; }.daily-word-head { align-items:flex-start; flex-direction:column; gap:12px; }.daily-word-head-actions { width:100%; align-items:stretch; flex-direction:column; }.daily-word-nav { justify-content:space-between; }.daily-word-copy blockquote { font-size:clamp(1.35rem,6.2vw,1.85rem); line-height:1.45; }.daily-word-tabs { width:100%; }.daily-word-tabs button { flex:1; }.daily-word-footer { flex-direction:column; }.daily-word-share { width:100%; justify-content:flex-start; }.daily-word-share [role="status"] { text-align:left; }
   .editorial-hero { min-height: 860px; }.editorial-hero .hero-photo { inset: 0; background-position: 54% center; }.editorial-hero .hero-photo-secondary { background-position: 50% center; }.hero-shade { background: linear-gradient(90deg, rgba(16,25,45,.82), rgba(16,25,45,.42)), linear-gradient(0deg, #10192d 0%, transparent 60%); }
   .editorial-hero-inner { align-items: flex-start; padding: 76px 0 225px; }.hero-copy { width: 100%; }.editorial-hero h1 { font-size: clamp(3.5rem, 17vw, 5.2rem); }.editorial-hero p { font-size: .96rem; }.editorial-hero .hero-actions .text-link { display: none; }.service-note { right: 16px; bottom: 18px; width: calc(100% - 32px); }.hero-scroll { display: none; }
   .welcome-band { padding-block: 75px; }.welcome-grid { grid-template-columns: 1fr; gap: 24px; }.welcome-mark { width: 76px; height: 76px; font-size: 2.5rem; }.welcome-copy { grid-column: 1; }

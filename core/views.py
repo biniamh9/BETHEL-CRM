@@ -61,6 +61,23 @@ def csrf_failure(request, reason=""):
 
 def home(request):
     today = date.today()
+    published_verses = DailyBibleVerse.objects.filter(is_active=True, display_date__lte=today)
+    requested_verse_date = request.GET.get("verse", "")
+    try:
+        requested_verse_date = date.fromisoformat(requested_verse_date) if requested_verse_date else None
+    except ValueError:
+        requested_verse_date = None
+    daily_verse = (
+        published_verses.filter(display_date=requested_verse_date).first()
+        if requested_verse_date else published_verses.first()
+    )
+    if daily_verse is None:
+        daily_verse = published_verses.first()
+    previous_daily_verse = None
+    next_daily_verse = None
+    if daily_verse:
+        previous_daily_verse = published_verses.filter(display_date__lt=daily_verse.display_date).first()
+        next_daily_verse = published_verses.filter(display_date__gt=daily_verse.display_date).order_by("display_date").first()
     birthday_window_start = today - timedelta(days=3)
     birthday_window_end = today + timedelta(days=7)
     # Keep seasonal and other advance-planning events visible. A 45-day window
@@ -75,7 +92,10 @@ def home(request):
         one_time[0] if one_time else None,
     )
     return render(request, "core/home.html", {
-        "daily_verse": DailyBibleVerse.objects.filter(is_active=True, display_date__lte=today).first(),
+        "daily_verse": daily_verse,
+        "previous_daily_verse": previous_daily_verse,
+        "next_daily_verse": next_daily_verse,
+        "viewing_latest_daily_verse": bool(daily_verse and not next_daily_verse),
         "featured_event": featured_event,
         "events": [
             occurrence for occurrence in upcoming

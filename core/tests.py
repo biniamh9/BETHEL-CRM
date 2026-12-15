@@ -135,6 +135,21 @@ class DailyBibleVerseTests(TestCase):
         self.assertNotContains(response, "John 8:12")
         self.assertNotContains(response, "Isaiah 40:31")
 
+    def test_visitors_can_browse_previous_and_next_published_verses(self):
+        older = DailyBibleVerse.objects.create(
+            display_date=date.today() - timedelta(days=2), reference="Psalm 23:1", verse_text="The Lord is my shepherd.",
+        )
+        latest = DailyBibleVerse.objects.create(
+            display_date=date.today() - timedelta(days=1), reference="Psalm 46:1", verse_text="God is our refuge.",
+        )
+        current = self.client.get(reverse("core:home"))
+        self.assertContains(current, "God is our refuge.")
+        self.assertContains(current, f"?verse={older.display_date.isoformat()}")
+        previous = self.client.get(reverse("core:home"), {"verse": older.display_date.isoformat()})
+        self.assertContains(previous, "The Lord is my shepherd.")
+        self.assertContains(previous, f"?verse={latest.display_date.isoformat()}")
+        self.assertContains(previous, "Today")
+
     def test_admin_can_create_edit_and_remove_daily_verse(self):
         self.client.force_login(self.admin)
         response = self.client.post(reverse("core:daily_verse_new"), {
@@ -151,6 +166,8 @@ class DailyBibleVerseTests(TestCase):
         self.assertContains(public, "ብተስፋ ተሓጐሱ።")
         self.assertContains(public, "Be joyful in hope, patient in affliction, faithful in prayer.")
         self.assertContains(public, "data-verse-tab=\"en\"")
+        self.assertContains(public, "Share verse")
+        self.assertContains(public, "data-daily-copy")
         self.assertContains(public, "Pastor’s reflection")
         self.assertContains(public, "Carry this hope with you today.")
         self.assertRedirects(self.client.post(reverse("core:daily_verse_delete", args=[verse.pk])), reverse("core:daily_verse_list"))
