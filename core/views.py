@@ -17,9 +17,9 @@ from events.models import AnnouncementSubmission, Event, SundayAnnouncementDiges
 from fundraising.models import Campaign, Donation
 from ministries.models import Activity, BirthdayCelebration, GalleryAlbum, GalleryPhoto, Ministry, MinistryInquiry, StudentAchievement
 from accounts.decorators import admin_required
-from .forms import HeroImageForm, SitePageContentForm
+from .forms import DailyBibleVerseForm, HeroImageForm, SitePageContentForm
 from .image_processing import ImageProcessingError, optimize_image_upload, validate_image_upload
-from .models import HeroImage, SitePageContent
+from .models import DailyBibleVerse, HeroImage, SitePageContent
 from .page_content import PAGE_DEFINITIONS
 
 logger = logging.getLogger(__name__)
@@ -75,6 +75,7 @@ def home(request):
         one_time[0] if one_time else None,
     )
     return render(request, "core/home.html", {
+        "daily_verse": DailyBibleVerse.objects.filter(is_active=True, display_date__lte=today).first(),
         "featured_event": featured_event,
         "events": [
             occurrence for occurrence in upcoming
@@ -93,6 +94,36 @@ def home(request):
         "ministries": Ministry.objects.all(),
         "elders": User.objects.filter(is_active=True, role__in=[User.Role.ADMIN, User.Role.ELDER]).order_by("role", "first_name"),
     })
+
+
+@admin_required
+def daily_verse_list(request):
+    verses = DailyBibleVerse.objects.select_related("created_by")[:90]
+    return render(request, "core/daily_verse_list.html", {"verses": verses})
+
+
+@admin_required
+def daily_verse_edit(request, pk=None):
+    verse = get_object_or_404(DailyBibleVerse, pk=pk) if pk else None
+    form = DailyBibleVerseForm(request.POST or None, instance=verse, initial={"display_date": date.today(), "is_active": True} if verse is None else None)
+    if request.method == "POST" and form.is_valid():
+        verse = form.save(commit=False)
+        if verse.created_by_id is None:
+            verse.created_by = request.user
+        verse.save()
+        messages.success(request, "The daily Bible verse was saved and will appear on the homepage on its display date.")
+        return redirect("core:daily_verse_list")
+    return render(request, "core/daily_verse_form.html", {"form": form, "verse": verse})
+
+
+@admin_required
+def daily_verse_delete(request, pk):
+    verse = get_object_or_404(DailyBibleVerse, pk=pk)
+    if request.method != "POST":
+        raise Http404
+    verse.delete()
+    messages.success(request, "The daily Bible verse was removed.")
+    return redirect("core:daily_verse_list")
 
 
 def about(request):

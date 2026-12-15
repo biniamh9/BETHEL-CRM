@@ -51,3 +51,22 @@ class SitePageContent(models.Model):
 
     def __str__(self):
         return self.slug
+
+
+class DailyBibleVerse(models.Model):
+    """A pastor-managed daily Scripture card for the public homepage."""
+
+    display_date = models.DateField(unique=True, db_index=True)
+    reference = models.CharField(max_length=100, help_text="For example: Psalm 118:24")
+    verse_text = models.TextField("Bible verse")
+    reflection = models.TextField(blank=True, max_length=700, help_text="Optional short encouragement or reflection from the pastor.")
+    is_active = models.BooleanField(default=True, db_index=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="created_daily_bible_verses")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-display_date", "-updated_at")
+
+    def __str__(self):
+        return f"{self.display_date}: {self.reference}"

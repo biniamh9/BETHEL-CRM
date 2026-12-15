@@ -1,6 +1,7 @@
 from django import forms
 
 from .page_content import PAGE_DEFINITIONS, page_defaults
+from .models import DailyBibleVerse
 
 
 class HeroImageForm(forms.Form):
@@ -41,3 +42,14 @@ class SitePageContentForm(forms.Form):
         for key, (label, _default, kind) in PAGE_DEFINITIONS[page_slug]["fields"].items():
             widget = forms.Textarea(attrs={"rows": 5}) if kind == "textarea" else forms.TextInput()
             self.fields[key] = forms.CharField(label=label, required=True, widget=widget)
+
+
+class DailyBibleVerseForm(forms.ModelForm):
+    class Meta:
+        model = DailyBibleVerse
+        fields = ("display_date", "reference", "verse_text", "reflection", "is_active")
+        widgets = {
+            "display_date": forms.DateInput(attrs={"type": "date"}),
+            "verse_text": forms.Textarea(attrs={"rows": 4}),
+            "reflection": forms.Textarea(attrs={"rows": 4}),
+        }

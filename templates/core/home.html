@@ -22,6 +22,20 @@
   <div class="hero-lower-bar"><span>Sunday worship · Metro Atlanta</span><a href="#story">Discover Bethel <b>↓</b></a><span>Faith · Family · Future</span></div>
 </section>
 
+{% if daily_verse %}
+<section class="daily-word" aria-labelledby="daily-word-title">
+  <div class="wrap daily-word-grid">
+    <div class="daily-word-mark" aria-hidden="true"><span>✦</span><b>ቃል</b></div>
+    <div class="daily-word-copy">
+      <span class="eyebrow gold">Daily word · {{ daily_verse.display_date|date:"F j" }}</span>
+      <blockquote id="daily-word-title">“{{ daily_verse.verse_text }}”</blockquote>
+      <strong>{{ daily_verse.reference }}</strong>
+    </div>
+    {% if daily_verse.reflection %}<aside><span>Pastor’s reflection</span><p>{{ daily_verse.reflection|linebreaksbr }}</p></aside>{% endif %}
+  </div>
+</section>
+{% endif %}
+
 {% if featured_event %}
 <section class="featured-event" aria-labelledby="featured-event-title">
   <div class="featured-event-art{% if not featured_event.event.banner_image_url %} generated c-{{ featured_event.event.color }}{% endif %}"{% if featured_event.event.banner_image_url %} style="background-image:url('{{ featured_event.event.banner_image_url }}')"{% endif %} role="img" aria-label="{{ featured_event.event.title }} event flyer"></div>

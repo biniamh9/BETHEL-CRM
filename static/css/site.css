@@ -688,6 +688,15 @@ tbody tr:hover { background: #fcfaf6; }
 .hero-lower-bar a { display: flex; gap: 15px; color: #fff; text-decoration: none; }.hero-lower-bar span:last-child { text-align: right; }
 
 /* Story, beliefs and visit content */
+.daily-word { padding: clamp(42px,5vw,72px) 0; color:#fff; background:linear-gradient(120deg,#101a31 0%,#152742 58%,#1b3c42 100%); }
+.daily-word-grid { display:grid; grid-template-columns:120px minmax(0,1.25fr) minmax(260px,.75fr); gap:clamp(28px,5vw,72px); align-items:center; }
+.daily-word-mark { width:110px; height:110px; display:grid; place-content:center; text-align:center; border:1px solid rgba(255,255,255,.2); border-radius:50%; color:var(--gold); }
+.daily-word-mark span { font-size:1.1rem; }.daily-word-mark b { font:600 2.4rem/1 var(--serif); }
+.daily-word-copy blockquote { max-width:850px; margin:10px 0 16px; color:#fff; font:500 clamp(2rem,3.6vw,4.2rem)/1.08 var(--serif); letter-spacing:-.025em; }
+.daily-word-copy > strong { color:#f0d486; font-size:.78rem; letter-spacing:.13em; text-transform:uppercase; }
+.daily-word aside { padding:8px 0 8px 28px; border-left:1px solid rgba(255,255,255,.24); }
+.daily-word aside span { color:#f0d486; font-size:.66rem; font-weight:800; letter-spacing:.15em; text-transform:uppercase; }
+.daily-word aside p { margin:10px 0 0; color:rgba(255,255,255,.74); line-height:1.75; }
 .featured-event { width: min(1320px,calc(100% - 48px)); min-height: 580px; display: grid; grid-template-columns: minmax(0,1.04fr) minmax(420px,.96fr); margin: clamp(48px,6vw,88px) auto; overflow: hidden; background: #10192d; color: #fff; box-shadow: 0 26px 75px rgba(15,24,43,.14); }
 .featured-event-art { min-height: 580px; background-color: #17243b; background-position: center; background-repeat: no-repeat; background-size: contain; }
 .featured-event-art.generated { background: linear-gradient(135deg,color-mix(in srgb,var(--c,#c89628) 38%,#17243b),#0b1222); }
@@ -834,6 +843,7 @@ tbody tr:hover { background: #fcfaf6; }
 .watch-button i { font-style: normal; }.watch-button:hover { background: #fff; color: var(--midnight); }.watch-button:hover small { color: var(--muted); }
 
 @media (max-width: 900px) {
+  .daily-word-grid { grid-template-columns:80px 1fr; }.daily-word-mark { width:76px;height:76px }.daily-word aside { grid-column:2; }
   .editorial-hero { min-height: 760px; }.hero-photo { left: 25%; }.hero-copy { width: 76%; }.service-note { width: 310px; }
   .welcome-grid { grid-template-columns: 90px 1fr; }.welcome-copy { grid-column: 2; border-left: 0; padding-left: 0; }
   .resource-feature-grid, .building-callout-inner { grid-template-columns: 1fr; gap: 55px; }.resource-art { min-height: 320px; }
@@ -843,6 +853,7 @@ tbody tr:hover { background: #fcfaf6; }
   .value-grid { grid-template-columns: repeat(2,1fr); }
 }
 @media (max-width: 700px) {
+  .daily-word-grid { grid-template-columns:1fr; }.daily-word-mark { width:64px;height:64px }.daily-word-mark b { font-size:1.7rem }.daily-word aside { grid-column:1;padding:20px 0 0;border-left:0;border-top:1px solid rgba(255,255,255,.2) }.daily-word-copy blockquote { font-size:clamp(1.8rem,9vw,2.7rem) }
   .editorial-hero { min-height: 860px; }.editorial-hero .hero-photo { inset: 0; background-position: 54% center; }.editorial-hero .hero-photo-secondary { background-position: 50% center; }.hero-shade { background: linear-gradient(90deg, rgba(16,25,45,.82), rgba(16,25,45,.42)), linear-gradient(0deg, #10192d 0%, transparent 60%); }
   .editorial-hero-inner { align-items: flex-start; padding: 76px 0 225px; }.hero-copy { width: 100%; }.editorial-hero h1 { font-size: clamp(3.5rem, 17vw, 5.2rem); }.editorial-hero p { font-size: .96rem; }.editorial-hero .hero-actions .text-link { display: none; }.service-note { right: 16px; bottom: 18px; width: calc(100% - 32px); }.hero-scroll { display: none; }
   .welcome-band { padding-block: 75px; }.welcome-grid { grid-template-columns: 1fr; gap: 24px; }.welcome-mark { width: 76px; height: 76px; font-size: 2.5rem; }.welcome-copy { grid-column: 1; }

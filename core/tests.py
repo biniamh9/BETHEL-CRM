@@ -1,4 +1,5 @@
 import os
+from datetime import date, timedelta
 from io import BytesIO
 from unittest import mock
 
@@ -11,7 +12,7 @@ from django.urls import reverse
 
 from accounts.models import User
 from core.middleware import DatabaseConfigCheck
-from core.models import HeroImage, SitePageContent
+from core.models import DailyBibleVerse, HeroImage, SitePageContent
 from core.image_processing import MAX_IMAGE_BYTES, optimize_image_upload
 from ministries.models import Ministry
 
@@ -117,6 +118,43 @@ class DeploymentTest(TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertIn(b"Reload the form", response.content)
         self.assertNotIn(b"test failure", response.content)
+
+
+class DailyBibleVerseTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user("verseadmin", password="Valid-Test-Pass-42", role=User.Role.ADMIN)
+        self.member = User.objects.create_user("versemember", password="Valid-Test-Pass-42", role=User.Role.MEMBER)
+
+    def test_home_uses_latest_active_verse_not_future_or_hidden_entries(self):
+        DailyBibleVerse.objects.create(display_date=date.today() - timedelta(days=1), reference="Psalm 118:24", verse_text="This is the day the Lord has made.")
+        DailyBibleVerse.objects.create(display_date=date.today(), reference="John 8:12", verse_text="I am the light of the world.", is_active=False)
+        DailyBibleVerse.objects.create(display_date=date.today() + timedelta(days=1), reference="Isaiah 40:31", verse_text="Those who hope in the Lord will renew their strength.")
+        response = self.client.get(reverse("core:home"))
+        self.assertContains(response, "Psalm 118:24")
+        self.assertContains(response, "This is the day the Lord has made.")
+        self.assertNotContains(response, "John 8:12")
+        self.assertNotContains(response, "Isaiah 40:31")
+
+    def test_admin_can_create_edit_and_remove_daily_verse(self):
+        self.client.force_login(self.admin)
+        response = self.client.post(reverse("core:daily_verse_new"), {
+            "display_date": date.today().isoformat(), "reference": "Romans 12:12",
+            "verse_text": "Be joyful in hope, patient in affliction, faithful in prayer.",
+            "reflection": "Carry this hope with you today.", "is_active": "on",
+        })
+        verse = DailyBibleVerse.objects.get()
+        self.assertRedirects(response, reverse("core:daily_verse_list"))
+        self.assertEqual(verse.created_by, self.admin)
+        public = self.client.get(reverse("core:home"))
+        self.assertContains(public, "Pastor’s reflection")
+        self.assertContains(public, "Carry this hope with you today.")
+        self.assertRedirects(self.client.post(reverse("core:daily_verse_delete", args=[verse.pk])), reverse("core:daily_verse_list"))
+        self.assertFalse(DailyBibleVerse.objects.exists())
+
+    def test_ordinary_member_cannot_manage_daily_verses(self):
+        self.client.force_login(self.member)
+        self.assertEqual(self.client.get(reverse("core:daily_verse_list")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("core:daily_verse_new")).status_code, 403)
 
 
 class ImageEnhancementTest(TestCase):

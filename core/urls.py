@@ -19,4 +19,8 @@ urlpatterns = [
     path("portal/site/hero-images/<path:placement>/", views.hero_edit, name="hero_edit"),
     path("portal/site/pages/", views.page_manager, name="page_manager"),
     path("portal/site/pages/<slug:slug>/", views.page_edit, name="page_edit"),
+    path("portal/site/daily-verses/", views.daily_verse_list, name="daily_verse_list"),
+    path("portal/site/daily-verses/new/", views.daily_verse_edit, name="daily_verse_new"),
+    path("portal/site/daily-verses/<int:pk>/edit/", views.daily_verse_edit, name="daily_verse_edit"),
+    path("portal/site/daily-verses/<int:pk>/delete/", views.daily_verse_delete, name="daily_verse_delete"),
 ]

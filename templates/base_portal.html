@@ -72,6 +72,7 @@
         <a href="{% url 'accounts:access_requests' %}" class="{% if '/accounts/access-requests' in path %}on{% endif %}">{% include "partials/icon.html" with i="user" %}Access requests</a>
         <a href="{% url 'core:page_manager' %}" class="{% if '/portal/site/pages/' in path %}on{% endif %}">{% include "partials/icon.html" with i="globe" %}Website pages</a>
         <a href="{% url 'core:hero_manager' %}" class="{% if '/portal/site/hero-images/' in path %}on{% endif %}">{% include "partials/icon.html" with i="globe" %}Website images</a>
+        <a href="{% url 'core:daily_verse_list' %}" class="{% if '/portal/site/daily-verses/' in path %}on{% endif %}">{% include "partials/icon.html" with i="resources" %}Daily Bible verse</a>
         <a href="{% url 'admin:index' %}">{% include "partials/icon.html" with i="db" %}Database admin</a>
       {% endif %}
 

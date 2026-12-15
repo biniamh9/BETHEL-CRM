@@ -1,0 +1,7 @@
+{% extends "base_portal.html" %}{% load church %}
+{% block page_title %}{% if verse %}Edit{% else %}Add{% endif %} daily Bible verse{% endblock %}
+{% block content %}
+<div class="page-head"><div><span class="eyebrow">Homepage daily word</span><h1>{% if verse %}Edit{% else %}Add{% endif %} Bible verse</h1><p class="muted">You can prepare future verses in advance by selecting a future display date.</p></div></div>
+<form method="post" class="form-panel">{% csrf_token %}<div class="panel"><div class="panel-body">{% form_fields form %}</div></div><div class="form-actions"><button class="btn btn-primary">Save verse</button><a class="btn btn-ghost" href="{% url 'core:daily_verse_list' %}">Cancel</a></div></form>
+{% if verse %}<form method="post" action="{% url 'core:daily_verse_delete' verse.pk %}" onsubmit="return confirm('Remove this daily Bible verse?')" style="margin-top:16px">{% csrf_token %}<button class="btn btn-danger btn-sm">Remove verse</button></form>{% endif %}
+{% endblock %}
