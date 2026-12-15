@@ -138,14 +138,19 @@ class DailyBibleVerseTests(TestCase):
     def test_admin_can_create_edit_and_remove_daily_verse(self):
         self.client.force_login(self.admin)
         response = self.client.post(reverse("core:daily_verse_new"), {
-            "display_date": date.today().isoformat(), "reference": "Romans 12:12",
-            "verse_text": "Be joyful in hope, patient in affliction, faithful in prayer.",
+            "display_date": date.today().isoformat(), "reference": "ሮሜ 12፡12",
+            "verse_text": "ብተስፋ ተሓጐሱ።",
+            "english_reference": "Romans 12:12",
+            "english_verse_text": "Be joyful in hope, patient in affliction, faithful in prayer.",
             "reflection": "Carry this hope with you today.", "is_active": "on",
         })
         verse = DailyBibleVerse.objects.get()
         self.assertRedirects(response, reverse("core:daily_verse_list"))
         self.assertEqual(verse.created_by, self.admin)
         public = self.client.get(reverse("core:home"))
+        self.assertContains(public, "ብተስፋ ተሓጐሱ።")
+        self.assertContains(public, "Be joyful in hope, patient in affliction, faithful in prayer.")
+        self.assertContains(public, "data-verse-tab=\"en\"")
         self.assertContains(public, "Pastor’s reflection")
         self.assertContains(public, "Carry this hope with you today.")
         self.assertRedirects(self.client.post(reverse("core:daily_verse_delete", args=[verse.pk])), reverse("core:daily_verse_list"))

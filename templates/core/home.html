@@ -24,16 +24,23 @@
 
 {% if daily_verse %}
 <section class="daily-word" aria-labelledby="daily-word-title">
-  <div class="wrap daily-word-grid">
-    <div class="daily-word-mark" aria-hidden="true"><span>✦</span><b>ቃል</b></div>
-    <div class="daily-word-copy">
-      <span class="eyebrow gold">Daily word · {{ daily_verse.display_date|date:"F j" }}</span>
-      <blockquote id="daily-word-title">“{{ daily_verse.verse_text }}”</blockquote>
+  <div class="wrap daily-word-card" data-daily-word>
+    <header class="daily-word-head">
+      <div><span class="eyebrow gold">Daily word</span><span class="daily-word-date">{{ daily_verse.display_date|date:"F j" }}</span></div>
+      {% if daily_verse.english_verse_text %}<div class="daily-word-tabs" role="tablist" aria-label="Bible verse language"><button type="button" class="is-active" role="tab" aria-selected="true" data-verse-tab="ti">ትግርኛ</button><button type="button" role="tab" aria-selected="false" data-verse-tab="en">English</button></div>{% endif %}
+    </header>
+    <div class="daily-word-copy" data-verse-panel="ti">
+      <blockquote id="daily-word-title" lang="ti">“{{ daily_verse.verse_text }}”</blockquote>
       <strong>{{ daily_verse.reference }}</strong>
     </div>
-    {% if daily_verse.reflection %}<aside><span>Pastor’s reflection</span><p>{{ daily_verse.reflection|linebreaksbr }}</p></aside>{% endif %}
+    {% if daily_verse.english_verse_text %}<div class="daily-word-copy" data-verse-panel="en" hidden>
+      <blockquote lang="en">“{{ daily_verse.english_verse_text }}”</blockquote>
+      <strong>{{ daily_verse.english_reference|default:daily_verse.reference }}</strong>
+    </div>{% endif %}
+    {% if daily_verse.reflection %}<details class="daily-word-reflection"><summary>Pastor’s reflection</summary><p>{{ daily_verse.reflection|linebreaksbr }}</p></details>{% endif %}
   </div>
 </section>
+{% if daily_verse.english_verse_text %}<script>document.querySelectorAll('[data-daily-word]').forEach(function(card){card.querySelectorAll('[data-verse-tab]').forEach(function(button){button.addEventListener('click',function(){var language=button.dataset.verseTab;card.querySelectorAll('[data-verse-tab]').forEach(function(item){var active=item===button;item.classList.toggle('is-active',active);item.setAttribute('aria-selected',active?'true':'false')});card.querySelectorAll('[data-verse-panel]').forEach(function(panel){panel.hidden=panel.dataset.versePanel!==language})})})});</script>{% endif %}
 {% endif %}
 
 {% if featured_event %}

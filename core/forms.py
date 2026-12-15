@@ -47,9 +47,19 @@ class SitePageContentForm(forms.Form):
 class DailyBibleVerseForm(forms.ModelForm):
     class Meta:
         model = DailyBibleVerse
-        fields = ("display_date", "reference", "verse_text", "reflection", "is_active")
+        fields = (
+            "display_date", "reference", "verse_text", "english_reference",
+            "english_verse_text", "reflection", "is_active",
+        )
+        labels = {
+            "reference": "Tigrigna reference",
+            "verse_text": "Tigrigna Bible verse",
+            "english_reference": "English reference",
+            "english_verse_text": "English Bible verse",
+        }
         widgets = {
             "display_date": forms.DateInput(attrs={"type": "date"}),
             "verse_text": forms.Textarea(attrs={"rows": 4}),
+            "english_verse_text": forms.Textarea(attrs={"rows": 4}),
             "reflection": forms.Textarea(attrs={"rows": 4}),
         }
