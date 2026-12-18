@@ -66,7 +66,17 @@ def month(request, year=None, month=None):
 
     by_day = defaultdict(list)
     for occ in Event.occurrences_between(first, last, qs):
-        by_day[occ.date].append({"type": "event", "occ": occ})
+        item = {"type": "event", "occ": occ}
+        by_day[occ.date].append(item)
+        # A retreat or conference should occupy every day it runs, not only its
+        # first date. Repeating events keep their existing single-day behavior.
+        if occ.event.repeat == Event.Repeat.NONE and occ.event.all_day and occ.end:
+            current = occ.date + timedelta(days=1)
+            final_day = min(occ.end.date(), last)
+            while current <= final_day:
+                if current >= first:
+                    by_day[current].append(item)
+                current += timedelta(days=1)
 
     show_activities = request.GET.get("activities") == "1"
     if show_activities:

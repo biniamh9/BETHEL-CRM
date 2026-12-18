@@ -66,7 +66,7 @@ class EventPagesTest(SeededTestCase):
             title="Community fellowship", start=aware(sunday + timedelta(days=3), 18),
             description="Please invite families and friends.", include_in_announcements=True,
         )
-        Event.objects.create(
+        conference = Event.objects.create(
             title="Private planning", start=aware(sunday + timedelta(days=4), 18),
             include_in_announcements=False,
         )
@@ -112,6 +112,24 @@ class EventPagesTest(SeededTestCase):
         })
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "2027 Kids &amp; Youth program")
+
+    def test_calendar_shows_an_all_day_conference_on_each_day(self):
+        ministry = Ministry.objects.get(slug="youth-kids-ministry")
+        conference = Event.objects.create(
+            title="Three-day youth conference",
+            ministry=ministry,
+            start=aware(date(2027, 7, 2), 0),
+            end=aware(date(2027, 7, 4), 0),
+            all_day=True,
+        )
+        self.login("abraham")
+        response = self.client.get(reverse("events:calendar_month", args=[2027, 7]), {
+            "ministry": ministry.slug,
+        })
+        self.assertEqual(
+            response.content.decode().count(f'href="{reverse("events:detail", args=[conference.pk])}"'),
+            3,
+        )
 
     def test_portal_filters_have_accessible_names(self):
         self.login("abraham")
