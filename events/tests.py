@@ -193,6 +193,35 @@ class EventPagesTest(SeededTestCase):
         sunday = Event.objects.get(title="Sunday Worship Service")
         self.assertEqual(self.client.get(reverse("events:edit", args=[sunday.pk])).status_code, 403)
 
+    def test_elder_can_explicitly_create_a_churchwide_event(self):
+        self.login("dawit")
+        form_response = self.client.get(reverse("events:new"))
+        self.assertContains(form_response, "Church-wide (all ministries)")
+        self.assertContains(
+            form_response,
+            "Choose Church-wide for services, holidays, and events intended for the whole congregation.",
+        )
+
+        event_date = (date.today() + timedelta(days=10)).isoformat()
+        response = self.client.post(reverse("events:new"), {
+            "title": "New Year Eve",
+            "kind": "holiday",
+            "ministry": "",
+            "date": event_date,
+            "start_time": "18:00",
+            "end_time": "23:59",
+            "repeat": "none",
+            "is_public": "on",
+        })
+        event = Event.objects.get(title="New Year Eve")
+        self.assertRedirects(response, event.get_absolute_url())
+        self.assertIsNone(event.ministry)
+
+    def test_ministry_leader_cannot_choose_churchwide_scope(self):
+        self.login("kibrom")
+        response = self.client.get(reverse("events:new"))
+        self.assertNotContains(response, "Church-wide (all ministries)")
+
     def test_member_cannot_create_events(self):
         from accounts.models import User
 

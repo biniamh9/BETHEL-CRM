@@ -106,7 +106,13 @@ class EventForm(forms.ModelForm):
                 "accept": "image/jpeg,image/png,image/webp", "data-optimize-image": "1",
             })
         self.fields["ministry"].queryset = user.editable_ministries()
-        if not user.can_create_churchwide_events:
+        if user.can_create_churchwide_events:
+            self.fields["ministry"].required = False
+            self.fields["ministry"].empty_label = "Church-wide (all ministries)"
+            self.fields["ministry"].help_text = (
+                "Choose Church-wide for services, holidays, and events intended for the whole congregation."
+            )
+        else:
             self.fields["ministry"].required = True
             self.fields["ministry"].empty_label = None
             self.fields["ministry"].help_text = ""
