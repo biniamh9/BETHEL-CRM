@@ -49,6 +49,7 @@ urlpatterns = [
     path("team/", views.team_list, name="team"),
     path("team/new/", views.team_edit, name="team_new"),
     path("team/<int:pk>/", views.team_edit, name="team_edit"),
+    path("team/<int:pk>/send-setup-link/", views.team_invite, name="team_invite"),
     path("leadership/<int:pk>/photo/", views.leadership_photo, name="leadership_photo"),
     path("access-requests/", views.access_requests, name="access_requests"),
     path("access-requests/<int:pk>/review/", views.access_request_review, name="access_request_review"),

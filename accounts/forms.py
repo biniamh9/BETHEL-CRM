@@ -75,7 +75,13 @@ class TeamMemberForm(forms.ModelForm):
     )
     password = forms.CharField(
         widget=forms.PasswordInput(render_value=False), required=False,
-        help_text="Set a temporary password. Leave blank when editing to keep the current one.",
+        help_text="Optional when sending a setup link. Leave blank when editing to keep the current password.",
+    )
+    send_invitation = forms.BooleanField(
+        required=False,
+        initial=True,
+        label="Email a secure password setup link after saving",
+        help_text="The person chooses their own password from a private, one-time link sent by the church portal.",
     )
     leadership_photo = forms.FileField(
         required=False, label="Public elder portrait",
@@ -96,8 +102,22 @@ class TeamMemberForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         if self.instance.pk:
             self.fields["ministries"].initial = self.instance.led_ministries.all()
+            self.fields["send_invitation"].initial = False
         else:
-            self.fields["password"].required = True
+            self.fields["password"].help_text = (
+                "Optional. Leave blank when emailing a secure setup link so the person can choose their own password."
+            )
+
+    def clean(self):
+        cleaned = super().clean()
+        if not self.instance.pk and not cleaned.get("password") and not cleaned.get("send_invitation"):
+            self.add_error(
+                "password",
+                "Enter a temporary password or choose to email a secure password setup link.",
+            )
+        if cleaned.get("send_invitation") and not cleaned.get("email"):
+            self.add_error("email", "Add an email address before sending a password setup link.")
+        return cleaned
 
     def clean_password(self):
         pw = self.cleaned_data.get("password")
@@ -122,6 +142,8 @@ class TeamMemberForm(forms.ModelForm):
         user = super().save(commit=False)
         if self.cleaned_data.get("password"):
             user.set_password(self.cleaned_data["password"])
+        elif not user.pk:
+            user.set_unusable_password()
         if self.cleaned_data.get("remove_leadership_photo"):
             user.leadership_photo_blob = b""
             user.leadership_photo_content_type = ""

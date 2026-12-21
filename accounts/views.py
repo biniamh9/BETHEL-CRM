@@ -10,6 +10,7 @@ from fundraising.models import Donation
 
 from .decorators import admin_required
 from .forms import ChurchMemberForm, ProfileForm, RegistrationForm, TeamMemberForm
+from .invitations import send_account_setup_email
 from .models import ChurchMember, MinistryAccessRequest, User
 from .wallet import WalletConfigurationError, build_member_pass, wallet_is_configured
 from core.image_processing import ImageProcessingError, optimize_image_upload
@@ -63,9 +64,38 @@ def team_edit(request, pk=None):
     form = TeamMemberForm(request.POST or None, request.FILES or None, instance=member)
     if request.method == "POST" and form.is_valid():
         saved = form.save()
-        messages.success(request, f"Saved login for {saved}.")
+        if form.cleaned_data.get("send_invitation"):
+            try:
+                send_account_setup_email(request, saved)
+            except (ValueError, RuntimeError) as exc:
+                messages.warning(request, f"Saved login for {saved}, but the setup email was not sent: {exc}")
+            except Exception:
+                messages.warning(
+                    request,
+                    f"Saved login for {saved}, but email delivery failed. Check the church email settings and resend the setup link.",
+                )
+            else:
+                messages.success(request, f"Saved login for {saved} and emailed a secure password setup link to {saved.email}.")
+        else:
+            messages.success(request, f"Saved login for {saved}.")
         return redirect("accounts:team")
     return render(request, "accounts/team_form.html", {"form": form, "member": member})
+
+
+@admin_required
+def team_invite(request, pk):
+    member = get_object_or_404(User, pk=pk)
+    if request.method != "POST":
+        return redirect("accounts:team")
+    try:
+        send_account_setup_email(request, member)
+    except (ValueError, RuntimeError) as exc:
+        messages.error(request, f"Setup email not sent: {exc}")
+    except Exception:
+        messages.error(request, "Email delivery failed. Check the church email settings and try again.")
+    else:
+        messages.success(request, f"A new secure password setup link was emailed to {member.email}.")
+    return redirect("accounts:team")
 
 
 def leadership_photo(request, pk):

@@ -1,0 +1,15 @@
+Hello {{ user.get_full_name|default:user.username }},
+
+Your Bethel Church Portal account is ready.
+
+Username: {{ user.username }}
+
+Create your private password using this secure link:
+{{ setup_url }}
+
+After choosing your password, sign in here:
+{{ login_url }}
+
+For your security, do not share your password. If you were not expecting this invitation, please contact a church administrator.
+
+Bethel Eritrean Church

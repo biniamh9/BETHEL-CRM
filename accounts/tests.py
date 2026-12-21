@@ -3,6 +3,7 @@ from io import BytesIO
 from PIL import Image
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
+from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -12,6 +13,56 @@ from .wallet import build_member_pass
 
 
 User = get_user_model()
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class TeamInvitationTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            "portaladmin", password="Valid-Test-Pass-42", role=User.Role.ADMIN,
+        )
+        self.client.force_login(self.admin)
+
+    def test_admin_can_create_elder_and_email_one_time_setup_link(self):
+        response = self.client.post(reverse("accounts:team_new"), {
+            "first_name": "Daniel",
+            "last_name": "Tesfay",
+            "username": "daniel.elder",
+            "email": "daniel@example.com",
+            "phone": "",
+            "role": User.Role.ELDER,
+            "title": "Elder",
+            "leadership_message": "",
+            "is_active": "on",
+            "send_invitation": "on",
+        })
+        self.assertRedirects(response, reverse("accounts:team"))
+        elder = User.objects.get(username="daniel.elder")
+        self.assertFalse(elder.has_usable_password())
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [elder.email])
+        self.assertIn("Username: daniel.elder", mail.outbox[0].body)
+        self.assertIn("/accounts/password/reset/", mail.outbox[0].body)
+
+    def test_admin_can_resend_setup_link(self):
+        elder = User.objects.create_user(
+            "existing.elder", "existing@example.com", "Valid-Test-Pass-42", role=User.Role.ELDER,
+        )
+        response = self.client.post(reverse("accounts:team_invite", args=[elder.pk]))
+        self.assertRedirects(response, reverse("accounts:team"))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("existing.elder", mail.outbox[0].body)
+
+    def test_non_admin_cannot_send_setup_link(self):
+        elder = User.objects.create_user(
+            "ordinary.elder", "ordinary@example.com", "Valid-Test-Pass-42", role=User.Role.ELDER,
+        )
+        self.client.force_login(elder)
+        self.assertEqual(
+            self.client.post(reverse("accounts:team_invite", args=[elder.pk])).status_code,
+            403,
+        )
+        self.assertEqual(len(mail.outbox), 0)
 
 
 class ChurchMemberCardTests(TestCase):
