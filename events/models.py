@@ -49,6 +49,7 @@ class Event(models.Model):
         WEEKLY = "weekly", "Every week"
         BIWEEKLY = "biweekly", "Every 2 weeks"
         MONTHLY = "monthly", "Every month (same date)"
+        FIRST_SATURDAY = "first_sat", "First Saturday of every month"
 
     title = models.CharField(max_length=150)
     kind = models.CharField("Type", max_length=12, choices=Kind.choices, default=Kind.MEETING)
@@ -229,6 +230,17 @@ class Event(models.Model):
                 if current.date() >= first:
                     out.append(Occurrence(self, current, current + dur if dur else None))
                 current += step
+        elif self.repeat == self.Repeat.FIRST_SATURDAY:
+            y, m = start.year, start.month
+            if date(y, m, 1) < date(first.year, first.month, 1):
+                y, m = first.year, first.month
+            while date(y, m, 1) <= stop:
+                month_start = date(y, m, 1)
+                first_saturday = month_start + timedelta(days=(5 - month_start.weekday()) % 7)
+                occ = start.replace(year=y, month=m, day=first_saturday.day)
+                if first <= occ.date() <= stop and occ >= start:
+                    out.append(Occurrence(self, occ, occ + dur if dur else None))
+                y, m = (y + 1, 1) if m == 12 else (y, m + 1)
         else:  # monthly on the same day number
             y, m = start.year, start.month
             if date(y, m, 1) < date(first.year, first.month, 1):

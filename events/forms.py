@@ -181,6 +181,14 @@ class EventForm(forms.ModelForm):
                 end = None
         if data.get("repeat") != Event.Repeat.NONE and data.get("end_date") and end_d - d > timedelta(days=6):
             self.add_error("end_date", "Repeating events can't run longer than a week.")
+        if data.get("repeat") == Event.Repeat.FIRST_SATURDAY:
+            month_start = d.replace(day=1)
+            first_saturday = month_start + timedelta(days=(5 - month_start.weekday()) % 7)
+            if d != first_saturday:
+                self.add_error(
+                    "date",
+                    f"Choose the first Saturday of the starting month ({first_saturday:%B %-d, %Y}).",
+                )
         if data.get("repeat_until") and data["repeat_until"] < d:
             self.add_error("repeat_until", "Must be on or after the first date.")
         if data.get("rsvp_enabled") and not data.get("is_public"):

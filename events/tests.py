@@ -46,6 +46,20 @@ class RepeatTest(SeededTestCase):
         self.assertEqual([o.date for o in m.occurrences(date(2026, 1, 1), date(2026, 5, 31))],
                          [date(2026, 1, 31), date(2026, 3, 31), date(2026, 5, 31)])
 
+    def test_first_saturday_of_every_month(self):
+        event = Event.objects.create(
+            title="Monthly prayer gathering",
+            start=aware(date(2027, 1, 2)),
+            repeat=Event.Repeat.FIRST_SATURDAY,
+        )
+        self.assertEqual(
+            [occurrence.date for occurrence in event.occurrences(date(2027, 1, 1), date(2027, 6, 30))],
+            [
+                date(2027, 1, 2), date(2027, 2, 6), date(2027, 3, 6),
+                date(2027, 4, 3), date(2027, 5, 1), date(2027, 6, 5),
+            ],
+        )
+
     def test_occurrences_between_includes_old_repeating_events(self):
         today = date.today()
         old = Event.objects.create(title="Old weekly", start=aware(today - timedelta(days=400)), repeat="weekly")
