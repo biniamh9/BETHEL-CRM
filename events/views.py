@@ -22,6 +22,7 @@ from accounts.models import User
 from .announcements import (
     announcement_occurrences, digest_path, email_digest, email_submission_reminders, next_sunday,
 )
+from .calendar_exports import calendar_ics, calendar_pdf
 from .forms import (
     AnnouncementSubmissionForm, ChildEventRegistrationForm, DirectiveAcknowledgementForm,
     EventForm, EventRSVPForm, LeadershipDirectiveForm,
@@ -108,7 +109,36 @@ def month(request, year=None, month=None):
         "weekdays": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
         "kids_2027_url": reverse("events:calendar_month", args=[2027, 1]) + "?ministry=youth-kids-ministry",
         "navigation_params": navigation_params,
+        "ics_url": reverse("events:calendar_ics", args=[year, month]) + (f"?{keep}" if keep else ""),
+        "pdf_url": reverse("events:calendar_pdf", args=[year, month]) + (f"?{keep}" if keep else ""),
     })
+
+
+def _calendar_export_data(request, year, month):
+    if not 1 <= month <= 12:
+        raise Http404
+    first = date(year, month, 1)
+    last = date(year, month, pycal.monthrange(year, month)[1])
+    qs, slug, ministry = _events_for(request)
+    occurrences = Event.occurrences_between(first, last, qs)
+    scope = ministry.name if ministry else ("Church-wide" if slug == "church" else "All ministries")
+    return occurrences, f"Bethel Church Calendar · {scope}"
+
+
+@login_required
+def calendar_download_ics(request, year, month):
+    occurrences, title = _calendar_export_data(request, year, month)
+    response = HttpResponse(calendar_ics(occurrences, title), content_type="text/calendar; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="bethel-calendar-{year}-{month:02d}.ics"'
+    return response
+
+
+@login_required
+def calendar_download_pdf(request, year, month):
+    occurrences, title = _calendar_export_data(request, year, month)
+    response = HttpResponse(calendar_pdf(year, month, occurrences, title), content_type="application/pdf")
+    response["Content-Disposition"] = f'attachment; filename="bethel-calendar-{year}-{month:02d}.pdf"'
+    return response
 
 
 @login_required

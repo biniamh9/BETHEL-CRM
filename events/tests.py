@@ -100,6 +100,20 @@ class RepeatTest(SeededTestCase):
 
 
 class EventPagesTest(SeededTestCase):
+    def test_calendar_downloads_ics_and_pdf(self):
+        self.login("abraham")
+        Event.objects.create(title="Exported gathering", start=aware(date(2027, 1, 8), 18), location="Sanctuary")
+        ics = self.client.get(reverse("events:calendar_ics", args=[2027, 1]))
+        self.assertEqual(ics.status_code, 200)
+        self.assertEqual(ics["Content-Type"], "text/calendar; charset=utf-8")
+        self.assertIn(b"BEGIN:VCALENDAR", ics.content)
+        self.assertIn(b"Exported gathering", ics.content)
+        pdf = self.client.get(reverse("events:calendar_pdf", args=[2027, 1]))
+        self.assertEqual(pdf.status_code, 200)
+        self.assertEqual(pdf["Content-Type"], "application/pdf")
+        self.assertTrue(pdf.content.startswith(b"%PDF-1.4"))
+        self.assertIn(b"Exported gathering", pdf.content)
+
     def test_elders_prepare_weekly_sunday_announcement_digest(self):
         from accounts.models import User
 

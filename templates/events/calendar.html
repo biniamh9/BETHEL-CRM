@@ -8,6 +8,8 @@
     <a class="btn btn-ghost btn-sm" href="{{ prev_url }}" aria-label="Previous month">← Prev</a>
     <a class="btn btn-ghost btn-sm" href="{{ today_url }}">Today</a>
     <a class="btn btn-ghost btn-sm" href="{{ next_url }}" aria-label="Next month">Next →</a>
+    <a class="btn btn-ghost btn-sm" href="{{ ics_url }}">↓ Calendar file</a>
+    <a class="btn btn-ghost btn-sm" href="{{ pdf_url }}">↓ PDF</a>
     {% if user.can_create_events %}<a class="btn btn-primary btn-sm" href="{% url 'events:new' %}">+ New event</a>{% endif %}
   </div>
 </div>
