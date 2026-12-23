@@ -50,6 +50,9 @@ class Event(models.Model):
         BIWEEKLY = "biweekly", "Every 2 weeks"
         MONTHLY = "monthly", "Every month (same date)"
         FIRST_SATURDAY = "first_sat", "First Saturday of every month"
+        SECOND_SATURDAY = "second_sat", "Second Saturday of every month"
+        THIRD_SATURDAY = "third_sat", "Third Saturday of every month"
+        LAST_SATURDAY = "last_sat", "Last Saturday of every month"
 
     title = models.CharField(max_length=150)
     kind = models.CharField("Type", max_length=12, choices=Kind.choices, default=Kind.MEETING)
@@ -230,14 +233,28 @@ class Event(models.Model):
                 if current.date() >= first:
                     out.append(Occurrence(self, current, current + dur if dur else None))
                 current += step
-        elif self.repeat == self.Repeat.FIRST_SATURDAY:
+        elif self.repeat in (
+            self.Repeat.FIRST_SATURDAY,
+            self.Repeat.SECOND_SATURDAY,
+            self.Repeat.THIRD_SATURDAY,
+            self.Repeat.LAST_SATURDAY,
+        ):
             y, m = start.year, start.month
             if date(y, m, 1) < date(first.year, first.month, 1):
                 y, m = first.year, first.month
             while date(y, m, 1) <= stop:
                 month_start = date(y, m, 1)
                 first_saturday = month_start + timedelta(days=(5 - month_start.weekday()) % 7)
-                occ = start.replace(year=y, month=m, day=first_saturday.day)
+                if self.repeat == self.Repeat.FIRST_SATURDAY:
+                    saturday = first_saturday
+                elif self.repeat == self.Repeat.SECOND_SATURDAY:
+                    saturday = first_saturday + timedelta(weeks=1)
+                elif self.repeat == self.Repeat.THIRD_SATURDAY:
+                    saturday = first_saturday + timedelta(weeks=2)
+                else:
+                    month_end = date(y, m, pycal.monthrange(y, m)[1])
+                    saturday = month_end - timedelta(days=(month_end.weekday() - 5) % 7)
+                occ = start.replace(year=y, month=m, day=saturday.day)
                 if first <= occ.date() <= stop and occ >= start:
                     out.append(Occurrence(self, occ, occ + dur if dur else None))
                 y, m = (y + 1, 1) if m == 12 else (y, m + 1)

@@ -60,6 +60,18 @@ class RepeatTest(SeededTestCase):
             ],
         )
 
+    def test_second_third_and_last_saturday_of_every_month(self):
+        cases = (
+            (Event.Repeat.SECOND_SATURDAY, date(2027, 1, 9), [date(2027, 1, 9), date(2027, 2, 13), date(2027, 3, 13)]),
+            (Event.Repeat.THIRD_SATURDAY, date(2027, 1, 16), [date(2027, 1, 16), date(2027, 2, 20), date(2027, 3, 20)]),
+            (Event.Repeat.LAST_SATURDAY, date(2027, 1, 30), [date(2027, 1, 30), date(2027, 2, 27), date(2027, 3, 27)]),
+        )
+        for repeat, start, expected in cases:
+            with self.subTest(repeat=repeat):
+                event = Event.objects.create(title=repeat, start=aware(start), repeat=repeat)
+                actual = [occurrence.date for occurrence in event.occurrences(date(2027, 1, 1), date(2027, 3, 31))]
+                self.assertEqual(actual, expected)
+
     def test_occurrences_between_includes_old_repeating_events(self):
         today = date.today()
         old = Event.objects.create(title="Old weekly", start=aware(today - timedelta(days=400)), repeat="weekly")
