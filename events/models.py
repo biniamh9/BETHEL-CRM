@@ -53,6 +53,23 @@ class Event(models.Model):
         SECOND_SATURDAY = "second_sat", "Second Saturday of every month"
         THIRD_SATURDAY = "third_sat", "Third Saturday of every month"
         LAST_SATURDAY = "last_sat", "Last Saturday of every month"
+        MONTHLY_WEEKDAY = "month_day", "Every month (chosen weekday)"
+
+    class Weekday(models.IntegerChoices):
+        MONDAY = 0, "Monday"
+        TUESDAY = 1, "Tuesday"
+        WEDNESDAY = 2, "Wednesday"
+        THURSDAY = 3, "Thursday"
+        FRIDAY = 4, "Friday"
+        SATURDAY = 5, "Saturday"
+        SUNDAY = 6, "Sunday"
+
+    class MonthlyWeek(models.TextChoices):
+        FIRST = "first", "First"
+        SECOND = "second", "Second"
+        THIRD = "third", "Third"
+        FOURTH = "fourth", "Fourth"
+        LAST = "last", "Last"
 
     title = models.CharField(max_length=150)
     kind = models.CharField("Type", max_length=12, choices=Kind.choices, default=Kind.MEETING)
@@ -91,6 +108,14 @@ class Event(models.Model):
     banner_content_type = models.CharField(max_length=30, blank=True, editable=False)
     banner_filename = models.CharField(max_length=180, blank=True, editable=False)
     repeat = models.CharField(max_length=10, choices=Repeat.choices, default=Repeat.NONE)
+    repeat_weekday = models.PositiveSmallIntegerField(
+        "Day of week", choices=Weekday.choices, null=True, blank=True,
+        help_text="Choose a day for weekly or monthly-by-weekday schedules.",
+    )
+    repeat_monthly_week = models.CharField(
+        "Week of month", max_length=6, choices=MonthlyWeek.choices, blank=True,
+        help_text="For monthly-by-weekday schedules, choose first, second, third, fourth, or last.",
+    )
     repeat_until = models.DateField(null=True, blank=True, help_text="Last date it repeats. Leave empty to repeat indefinitely.")
     is_public = models.BooleanField("Show on the public website", default=False, help_text="Visitors will see it on the Events page and home page.")
     rsvp_enabled = models.BooleanField(
@@ -213,6 +238,15 @@ class Event(models.Model):
     def duration(self):
         return (self.end - self.start) if self.end else None
 
+    @property
+    def repeat_summary(self):
+        label = self.get_repeat_display()
+        if self.repeat in (self.Repeat.WEEKLY, self.Repeat.BIWEEKLY) and self.repeat_weekday is not None:
+            return f"{label} on {self.get_repeat_weekday_display()}"
+        if self.repeat == self.Repeat.MONTHLY_WEEKDAY and self.repeat_weekday is not None and self.repeat_monthly_week:
+            return f"Every month on the {self.get_repeat_monthly_week_display().lower()} {self.get_repeat_weekday_display()}"
+        return label
+
     def occurrences(self, first: date, last: date):
         """Every occurrence with a start date between `first` and `last` (inclusive)."""
         start = timezone.localtime(self.start)
@@ -255,6 +289,29 @@ class Event(models.Model):
                     month_end = date(y, m, pycal.monthrange(y, m)[1])
                     saturday = month_end - timedelta(days=(month_end.weekday() - 5) % 7)
                 occ = start.replace(year=y, month=m, day=saturday.day)
+                if first <= occ.date() <= stop and occ >= start:
+                    out.append(Occurrence(self, occ, occ + dur if dur else None))
+                y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+        elif self.repeat == self.Repeat.MONTHLY_WEEKDAY:
+            y, m = start.year, start.month
+            if date(y, m, 1) < date(first.year, first.month, 1):
+                y, m = first.year, first.month
+            weekday = self.repeat_weekday if self.repeat_weekday is not None else start.weekday()
+            while date(y, m, 1) <= stop:
+                month_start = date(y, m, 1)
+                first_match = month_start + timedelta(days=(weekday - month_start.weekday()) % 7)
+                if self.repeat_monthly_week == self.MonthlyWeek.LAST:
+                    month_end = date(y, m, pycal.monthrange(y, m)[1])
+                    chosen = month_end - timedelta(days=(month_end.weekday() - weekday) % 7)
+                else:
+                    offsets = {
+                        self.MonthlyWeek.FIRST: 0,
+                        self.MonthlyWeek.SECOND: 1,
+                        self.MonthlyWeek.THIRD: 2,
+                        self.MonthlyWeek.FOURTH: 3,
+                    }
+                    chosen = first_match + timedelta(weeks=offsets.get(self.repeat_monthly_week, 0))
+                occ = start.replace(year=y, month=m, day=chosen.day)
                 if first <= occ.date() <= stop and occ >= start:
                     out.append(Occurrence(self, occ, occ + dur if dur else None))
                 y, m = (y + 1, 1) if m == 12 else (y, m + 1)

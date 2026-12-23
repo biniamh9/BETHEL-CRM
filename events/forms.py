@@ -77,7 +77,7 @@ class EventForm(forms.ModelForm):
 
     class Meta:
         model = Event
-        fields = ("title", "kind", "ministry", "all_day", "location", "description", "program_schedule", "livestream_url", "meeting_url", "banner", "banner_url", "repeat", "repeat_until", "is_public", "rsvp_enabled", "rsvp_deadline", "include_in_announcements", "announcement_text", "announcement_start", "announcement_end")
+        fields = ("title", "kind", "ministry", "all_day", "location", "description", "program_schedule", "livestream_url", "meeting_url", "banner", "banner_url", "repeat", "repeat_weekday", "repeat_monthly_week", "repeat_until", "is_public", "rsvp_enabled", "rsvp_deadline", "include_in_announcements", "announcement_text", "announcement_start", "announcement_end")
         widgets = {
             "description": forms.Textarea(attrs={"rows": 4}),
             "program_schedule": forms.Textarea(attrs={
@@ -92,7 +92,7 @@ class EventForm(forms.ModelForm):
         }
 
     field_order = ("title", "kind", "ministry", "date", "start_time", "end_time", "end_date", "all_day",
-                   "location", "description", "program_schedule", "livestream_url", "meeting_url", "banner", "flyer_upload", "banner_url", "repeat", "repeat_until", "is_public", "rsvp_enabled", "rsvp_deadline", "include_in_announcements", "announcement_text", "announcement_start", "announcement_end")
+                   "location", "description", "program_schedule", "livestream_url", "meeting_url", "banner", "flyer_upload", "banner_url", "repeat", "repeat_weekday", "repeat_monthly_week", "repeat_until", "is_public", "rsvp_enabled", "rsvp_deadline", "include_in_announcements", "announcement_text", "announcement_start", "announcement_end")
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -181,6 +181,31 @@ class EventForm(forms.ModelForm):
                 end = None
         if data.get("repeat") != Event.Repeat.NONE and data.get("end_date") and end_d - d > timedelta(days=6):
             self.add_error("end_date", "Repeating events can't run longer than a week.")
+        if data.get("repeat") in (Event.Repeat.WEEKLY, Event.Repeat.BIWEEKLY):
+            if data.get("repeat_weekday") is None:
+                self.add_error("repeat_weekday", "Choose the day of the week for this repeating event.")
+            elif d.weekday() != data["repeat_weekday"]:
+                self.add_error("date", f"The first date must be a {Event.Weekday(data['repeat_weekday']).label}.")
+        if data.get("repeat") == Event.Repeat.MONTHLY_WEEKDAY:
+            if data.get("repeat_weekday") is None:
+                self.add_error("repeat_weekday", "Choose the day of the week for this monthly event.")
+            if not data.get("repeat_monthly_week"):
+                self.add_error("repeat_monthly_week", "Choose which week of the month this event occurs.")
+            if data.get("repeat_weekday") is not None and data.get("repeat_monthly_week"):
+                month_start = d.replace(day=1)
+                first_match = month_start + timedelta(days=(data["repeat_weekday"] - month_start.weekday()) % 7)
+                if data["repeat_monthly_week"] == Event.MonthlyWeek.LAST:
+                    following_month = month_start + timedelta(days=32)
+                    month_end = following_month.replace(day=1) - timedelta(days=1)
+                    expected = month_end - timedelta(days=(month_end.weekday() - data["repeat_weekday"]) % 7)
+                else:
+                    offset = {
+                        Event.MonthlyWeek.FIRST: 0, Event.MonthlyWeek.SECOND: 1,
+                        Event.MonthlyWeek.THIRD: 2, Event.MonthlyWeek.FOURTH: 3,
+                    }[data["repeat_monthly_week"]]
+                    expected = first_match + timedelta(weeks=offset)
+                if d != expected:
+                    self.add_error("date", f"The first date for this pattern is {expected:%B %-d, %Y}.")
         saturday_repeats = {
             Event.Repeat.FIRST_SATURDAY: ("first", 0),
             Event.Repeat.SECOND_SATURDAY: ("second", 1),

@@ -72,6 +72,26 @@ class RepeatTest(SeededTestCase):
                 actual = [occurrence.date for occurrence in event.occurrences(date(2027, 1, 1), date(2027, 3, 31))]
                 self.assertEqual(actual, expected)
 
+    def test_monthly_chosen_weekday_patterns(self):
+        second_wednesday = Event.objects.create(
+            title="Second Wednesday", start=aware(date(2027, 1, 13)),
+            repeat=Event.Repeat.MONTHLY_WEEKDAY, repeat_weekday=Event.Weekday.WEDNESDAY,
+            repeat_monthly_week=Event.MonthlyWeek.SECOND,
+        )
+        last_friday = Event.objects.create(
+            title="Last Friday", start=aware(date(2027, 1, 29)),
+            repeat=Event.Repeat.MONTHLY_WEEKDAY, repeat_weekday=Event.Weekday.FRIDAY,
+            repeat_monthly_week=Event.MonthlyWeek.LAST,
+        )
+        self.assertEqual(
+            [o.date for o in second_wednesday.occurrences(date(2027, 1, 1), date(2027, 3, 31))],
+            [date(2027, 1, 13), date(2027, 2, 10), date(2027, 3, 10)],
+        )
+        self.assertEqual(
+            [o.date for o in last_friday.occurrences(date(2027, 1, 1), date(2027, 3, 31))],
+            [date(2027, 1, 29), date(2027, 2, 26), date(2027, 3, 26)],
+        )
+
     def test_occurrences_between_includes_old_repeating_events(self):
         today = date.today()
         old = Event.objects.create(title="Old weekly", start=aware(today - timedelta(days=400)), repeat="weekly")
