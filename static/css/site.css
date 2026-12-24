@@ -435,9 +435,26 @@ tbody tr:hover { background: #fcfaf6; }
 .cal-item:hover { color: #fff; filter: brightness(1.08); }
 .cal-item time { opacity: .85; font-weight: 600; }
 .cal-item.act { background: transparent; color: var(--c, var(--navy)); border: 1px dashed currentColor; }
+.cal-item.has-conflict { box-shadow:inset 0 0 0 2px #fff,0 0 0 2px #b42318; background:#b42318; }
+.cal-item.conflict-handled { box-shadow:inset 0 0 0 2px rgba(255,255,255,.8); }
+.calendar-subscribe-panel { display:grid; grid-template-columns:minmax(0,1fr) minmax(320px,.8fr); gap:28px; align-items:center; margin:0 0 20px; padding:20px; border:1px solid #d7dfeb; border-radius:10px; background:#f7faff; }
+.calendar-subscribe-panel h3 { margin:3px 0 6px; }
+.calendar-subscribe-actions { display:grid; gap:7px; }
+.calendar-subscribe-actions label { color:var(--muted); font-size:.68rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
+.calendar-feed-copy { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; }
+.calendar-feed-copy input { min-width:0; font-size:.72rem; }
+.calendar-conflicts { margin-top:20px; }
+.calendar-conflict { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:22px; padding:18px 0; border-bottom:1px solid var(--line); }
+.calendar-conflict:last-child { border-bottom:0; }
+.calendar-conflict.is-handled { opacity:.72; }
+.calendar-conflict-main p { margin:7px 0 0; }
+.calendar-conflict-actions { display:flex; align-items:flex-start; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+.calendar-conflict-actions form { display:flex; gap:7px; flex-wrap:wrap; justify-content:flex-end; }
+.calendar-conflict-actions input { width:190px; min-height:34px; padding:6px 9px; }
 .c-maroon { --c: var(--maroon); }
 @media (hover: none) { .cal-add { opacity: 1; } }
 @media (max-width:760px) { .calendar-jump-panel { align-items:stretch; flex-direction:column; } .calendar-jump-panel form { display:grid; grid-template-columns:1fr auto; } .calendar-jump-panel label { grid-column:1/-1; } .calendar-jump-divider { display:none; } }
+@media (max-width:760px) { .calendar-subscribe-panel,.calendar-conflict { grid-template-columns:1fr; } .calendar-conflict-actions,.calendar-conflict-actions form { justify-content:flex-start; } .calendar-feed-copy { grid-template-columns:1fr; } }
 
 /* ---------- event lists ---------- */
 .day-group { display: grid; grid-template-columns: 130px 1fr; gap: 12px; padding: 14px 18px; border-bottom: 1px solid #f0ebe1; }

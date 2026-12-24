@@ -355,6 +355,31 @@ class Event(models.Model):
         return "https://calendar.google.com/calendar/render?" + urlencode(params)
 
 
+class EventConflictResolution(models.Model):
+    class Status(models.TextChoices):
+        HANDLED = "handled", "Handled by leadership"
+        ALLOWED = "allowed", "Overlap approved"
+
+    event_a = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="conflict_resolutions_as_a")
+    event_b = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="conflict_resolutions_as_b")
+    occurrence_date = models.DateField()
+    status = models.CharField(max_length=10, choices=Status.choices)
+    note = models.CharField(max_length=300, blank=True)
+    resolved_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    resolved_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["occurrence_date", "event_a_id", "event_b_id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["event_a", "event_b", "occurrence_date"], name="unique_event_occurrence_conflict"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.event_a} / {self.event_b} on {self.occurrence_date}"
+
+
 class EventRSVP(models.Model):
     class Attendance(models.TextChoices):
         GOING = "going", "Yes, we plan to attend"

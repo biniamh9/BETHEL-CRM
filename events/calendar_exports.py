@@ -11,6 +11,7 @@ def ics_escape(value):
 def calendar_ics(occurrences, title):
     lines = [
         "BEGIN:VCALENDAR", "VERSION:2.0", "CALSCALE:GREGORIAN",
+        "METHOD:PUBLISH", "REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H",
         "PRODID:-//Bethel Eritrean Church//Church Calendar//EN",
         f"X-WR-CALNAME:{ics_escape(title)}",
     ]

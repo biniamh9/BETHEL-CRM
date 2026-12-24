@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from events.models import (
     AnnouncementSubmission, DigestAcknowledgement, DirectiveAcknowledgement, Event, EventRSVP,
-    LeadershipDirective, SundayAnnouncementDigest,
+    EventConflictResolution, LeadershipDirective, SundayAnnouncementDigest,
 )
 from fundraising.tests import SeededTestCase
 from ministries.models import GalleryAlbum, GalleryPhoto, Ministry
@@ -100,6 +100,35 @@ class RepeatTest(SeededTestCase):
 
 
 class EventPagesTest(SeededTestCase):
+    def test_subscribed_calendar_feed_updates_and_conflicts_can_be_allowed(self):
+        self.login("abraham")
+        ministries = list(Ministry.objects.order_by("pk")[:2])
+        first = Event.objects.create(
+            title="Choir rehearsal", start=aware(date(2027, 2, 6), 10),
+            end=aware(date(2027, 2, 6), 12), ministry=ministries[0],
+        )
+        second = Event.objects.create(
+            title="Youth program", start=aware(date(2027, 2, 6), 11),
+            end=aware(date(2027, 2, 6), 13), ministry=ministries[1],
+        )
+        page = self.client.get(reverse("events:calendar_month", args=[2027, 2]))
+        self.assertContains(page, "Scheduling conflict")
+        self.assertContains(page, "Subscribe to calendar")
+        feed_url = page.context["calendar_feed_url"]
+        feed = self.client.get(feed_url)
+        self.assertEqual(feed.status_code, 200)
+        self.assertContains(feed, "Choir rehearsal")
+        first.title = "Updated choir rehearsal"
+        first.save(update_fields=["title"])
+        refreshed_feed = self.client.get(feed_url)
+        self.assertContains(refreshed_feed, "Updated choir rehearsal")
+        action = reverse("events:calendar_conflict_action", args=[2027, 2, first.pk, second.pk, "2027-02-06"])
+        response = self.client.post(action, {"action": "allowed", "note": "Rooms are separate."})
+        self.assertRedirects(response, reverse("events:calendar_month", args=[2027, 2]) + "#calendar-conflicts")
+        resolution = EventConflictResolution.objects.get()
+        self.assertEqual(resolution.status, EventConflictResolution.Status.ALLOWED)
+        self.assertEqual(resolution.note, "Rooms are separate.")
+
     def test_calendar_downloads_ics_and_pdf(self):
         self.login("abraham")
         Event.objects.create(title="Exported gathering", start=aware(date(2027, 1, 8), 18), location="Sanctuary")

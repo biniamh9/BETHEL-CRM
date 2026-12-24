@@ -28,6 +28,14 @@
     <button class="btn btn-primary btn-sm">Go to date</button>
   </form>
 </section>
+<section class="calendar-subscribe-panel" aria-label="Calendar subscription">
+  <div><span class="eyebrow">Keep it updated</span><h3>Subscribe instead of downloading</h3><p class="small muted">A downloaded file is a snapshot. Subscribe once and your calendar app can refresh website changes automatically. Refresh timing is controlled by Apple, Google, or Outlook and may take several hours.</p></div>
+  <div class="calendar-subscribe-actions">
+    <a class="btn btn-primary btn-sm" href="{{ calendar_webcal_url }}">Subscribe to calendar</a>
+    <label for="calendar-feed-url">Subscription URL for Google Calendar</label>
+    <div class="calendar-feed-copy"><input id="calendar-feed-url" value="{{ calendar_feed_url }}" readonly><button class="btn btn-ghost btn-sm" type="button" data-copy-calendar>Copy URL</button></div>
+  </div>
+</section>
 <div class="panel">
   {% include "events/_filters.html" %}
   <div class="filters" style="border-top:0;padding-top:0;margin-top:-8px;background:#fdfbf7">
@@ -44,7 +52,7 @@
         </div>
         {% for item in day.items %}
           {% if item.type == "event" %}
-            <a class="cal-item c-{{ item.occ.event.color }}" href="{{ item.occ.event.get_absolute_url }}" title="{{ item.occ.event.title }}{% if item.occ.event.location %} · {{ item.occ.event.location }}{% endif %}">{% if not item.occ.event.all_day %}<time>{{ item.occ.start|time:"g:iA"|lower }}</time> {% endif %}{{ item.occ.event.title }}</a>
+            <a class="cal-item c-{{ item.occ.event.color }}{% if item.conflict %} has-conflict{% elif item.conflict_handled %} conflict-handled{% endif %}" href="{{ item.occ.event.get_absolute_url }}" title="{{ item.occ.event.title }}{% if item.occ.event.location %} · {{ item.occ.event.location }}{% endif %}{% if item.conflict %} · Scheduling conflict{% endif %}">{% if item.conflict %}<span aria-label="Scheduling conflict">⚠ </span>{% elif item.conflict_handled %}<span aria-label="Conflict reviewed">✓ </span>{% endif %}{% if not item.occ.event.all_day %}<time>{{ item.occ.start|time:"g:iA"|lower }}</time> {% endif %}{{ item.occ.event.title }}</a>
           {% else %}
             <a class="cal-item act c-{{ item.a.ministry.color }}" href="{{ item.a.ministry.get_absolute_url }}" title="Recorded activity: {{ item.a.title }}">✓ {{ item.a.title }}</a>
           {% endif %}
@@ -54,5 +62,42 @@
     </div>{% endfor %}
   </div>
 </div>
+<section id="calendar-conflicts" class="panel calendar-conflicts">
+  <div class="panel-head"><div><span class="eyebrow">Schedule review</span><h3>Ministry &amp; program conflicts</h3></div><span class="badge">{{ conflicts|length }}</span></div>
+  <div class="panel-body">
+    {% for conflict in conflicts %}
+      <article class="calendar-conflict{% if conflict.resolution %} is-handled{% endif %}">
+        <div class="calendar-conflict-main">
+          <strong>{{ conflict.date|date:"l, F j" }}</strong>
+          <p><a href="{{ conflict.event_a.get_absolute_url }}">{{ conflict.event_a.title }}</a> <span class="muted">({{ conflict.event_a.ministry.name|default:"Church-wide" }})</span><br><span aria-hidden="true">↕</span><br><a href="{{ conflict.event_b.get_absolute_url }}">{{ conflict.event_b.title }}</a> <span class="muted">({{ conflict.event_b.ministry.name|default:"Church-wide" }})</span></p>
+          {% if conflict.resolution %}<p class="small"><span class="badge">{{ conflict.resolution.get_status_display }}</span>{% if conflict.resolution.note %} {{ conflict.resolution.note }}{% endif %}{% if conflict.resolution.resolved_by %} · {{ conflict.resolution.resolved_by.get_full_name|default:conflict.resolution.resolved_by.username }}{% endif %}</p>{% endif %}
+        </div>
+        <div class="calendar-conflict-actions">
+          {% if conflict.can_edit_a %}<a class="btn btn-ghost btn-sm" href="{% url 'events:edit' conflict.event_a.pk %}">Edit first event</a>{% endif %}
+          {% if conflict.can_edit_b %}<a class="btn btn-ghost btn-sm" href="{% url 'events:edit' conflict.event_b.pk %}">Edit second event</a>{% endif %}
+          {% if conflict.can_manage %}
+          <form method="post" action="{% url 'events:calendar_conflict_action' month_start.year month_start.month conflict.event_a.pk conflict.event_b.pk conflict.date|date:'Y-m-d' %}">{% csrf_token %}
+            {% if slug %}<input type="hidden" name="ministry" value="{{ slug }}">{% endif %}{% if show_activities %}<input type="hidden" name="activities" value="1">{% endif %}
+            {% if conflict.resolution %}
+              <button class="btn btn-ghost btn-sm" name="action" value="reopen">Reopen review</button>
+            {% else %}
+              <input name="note" maxlength="300" placeholder="Optional decision note">
+              <button class="btn btn-primary btn-sm" name="action" value="handled">Mark handled</button>
+              <button class="btn btn-ghost btn-sm" name="action" value="allowed">Allow overlap</button>
+            {% endif %}
+          </form>
+          {% endif %}
+        </div>
+      </article>
+    {% empty %}<div class="empty">No overlapping ministry or church-wide programs were found for this month.</div>{% endfor %}
+  </div>
+</section>
 <p class="small muted">Colors match each ministry. Maroon events are church-wide. Click any day's + to add an event on that date.</p>
+<script>
+document.querySelector('[data-copy-calendar]')?.addEventListener('click', async event => {
+  const input = document.getElementById('calendar-feed-url');
+  try { await navigator.clipboard.writeText(input.value); event.currentTarget.textContent = 'Copied'; }
+  catch (_) { input.select(); document.execCommand('copy'); event.currentTarget.textContent = 'Copied'; }
+});
+</script>
 {% endblock %}

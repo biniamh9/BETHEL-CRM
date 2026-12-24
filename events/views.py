@@ -6,7 +6,9 @@ from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth import get_user_model
 from django.conf import settings
+from django.core import signing
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q, Sum
@@ -29,7 +31,7 @@ from .forms import (
 )
 from .models import (
     AnnouncementSubmission, DigestAcknowledgement, DirectiveAcknowledgement, Event, EventRSVP,
-    LeadershipDirective, SundayAnnouncementDigest,
+    EventConflictResolution, LeadershipDirective, SundayAnnouncementDigest,
 )
 
 
@@ -50,6 +52,52 @@ def _events_for(request):
     return qs, slug, ministry
 
 
+def _calendar_conflicts(occurrences):
+    """Return actual time overlaps between different ministry scopes."""
+    grouped = defaultdict(list)
+    for occurrence in occurrences:
+        grouped[occurrence.date].append(occurrence)
+    conflicts = []
+    for occurrence_date, day_occurrences in grouped.items():
+        for index, first in enumerate(day_occurrences):
+            for second in day_occurrences[index + 1:]:
+                if first.event.pk == second.event.pk or first.event.ministry_id == second.event.ministry_id:
+                    continue
+                first_end = first.end or first.start + timedelta(hours=1)
+                second_end = second.end or second.start + timedelta(hours=1)
+                if first.event.all_day:
+                    first_start = timezone.make_aware(datetime.combine(occurrence_date, time.min))
+                    first_end = timezone.make_aware(datetime.combine(occurrence_date, time.max))
+                else:
+                    first_start = first.start
+                if second.event.all_day:
+                    second_start = timezone.make_aware(datetime.combine(occurrence_date, time.min))
+                    second_end = timezone.make_aware(datetime.combine(occurrence_date, time.max))
+                else:
+                    second_start = second.start
+                if first_start < second_end and second_start < first_end:
+                    event_a, event_b = sorted((first.event, second.event), key=lambda event: event.pk)
+                    conflicts.append({
+                        "date": occurrence_date, "first": first, "second": second,
+                        "event_a": event_a, "event_b": event_b,
+                    })
+    resolutions = {
+        (resolution.event_a_id, resolution.event_b_id, resolution.occurrence_date): resolution
+        for resolution in EventConflictResolution.objects.filter(
+            occurrence_date__in={conflict["date"] for conflict in conflicts}
+        ).select_related("resolved_by")
+    }
+    for conflict in conflicts:
+        conflict["resolution"] = resolutions.get((conflict["event_a"].pk, conflict["event_b"].pk, conflict["date"]))
+    return conflicts
+
+
+def _calendar_feed_token(user):
+    return signing.dumps(
+        {"user": user.pk, "credential": user.password[-16:]}, salt="events.calendar-feed", compress=True
+    )
+
+
 @login_required
 def month(request, year=None, month=None):
     today = date.today()
@@ -65,9 +113,36 @@ def month(request, year=None, month=None):
     first, last = weeks[0][0], weeks[-1][-1]
     qs, slug, ministry = _events_for(request)
 
+    occurrences = Event.occurrences_between(first, last, qs)
+    all_occurrences = Event.occurrences_between(first, last)
+    conflicts = _calendar_conflicts(all_occurrences)
+    displayed_ids = {occ.event.pk for occ in occurrences}
+    conflicts = [
+        conflict for conflict in conflicts
+        if not slug or conflict["event_a"].pk in displayed_ids or conflict["event_b"].pk in displayed_ids
+    ]
+    for conflict in conflicts:
+        conflict["can_edit_a"] = request.user.can_edit_event(conflict["event_a"])
+        conflict["can_edit_b"] = request.user.can_edit_event(conflict["event_b"])
+        conflict["can_manage"] = (
+            conflict["can_edit_a"] or conflict["can_edit_b"] or request.user.can_manage_announcements
+        )
+    conflict_keys = {
+        (event.pk, conflict["date"])
+        for conflict in conflicts if not conflict["resolution"]
+        for event in (conflict["event_a"], conflict["event_b"])
+    }
+    handled_keys = {
+        (event.pk, conflict["date"])
+        for conflict in conflicts if conflict["resolution"]
+        for event in (conflict["event_a"], conflict["event_b"])
+    }
+
     by_day = defaultdict(list)
-    for occ in Event.occurrences_between(first, last, qs):
+    for occ in occurrences:
         item = {"type": "event", "occ": occ}
+        item["conflict"] = (occ.event.pk, occ.date) in conflict_keys
+        item["conflict_handled"] = (occ.event.pk, occ.date) in handled_keys
         by_day[occ.date].append(item)
         # A retreat or conference should occupy every day it runs, not only its
         # first date. Repeating events keep their existing single-day behavior.
@@ -97,6 +172,8 @@ def month(request, year=None, month=None):
     if show_activities:
         navigation_params["activities"] = "1"
     keep = urlencode(navigation_params)
+    feed_token = _calendar_feed_token(request.user)
+    feed_url = request.build_absolute_uri(reverse("events:calendar_feed", args=[feed_token]))
     return render(request, "events/calendar.html", {
         "weeks": [[{"date": d, "items": by_day.get(d, []), "other": d.month != month, "today": d == today,
                     "focused": d == focus}
@@ -111,6 +188,9 @@ def month(request, year=None, month=None):
         "navigation_params": navigation_params,
         "ics_url": reverse("events:calendar_ics", args=[year, month]) + (f"?{keep}" if keep else ""),
         "pdf_url": reverse("events:calendar_pdf", args=[year, month]) + (f"?{keep}" if keep else ""),
+        "calendar_feed_url": feed_url,
+        "calendar_webcal_url": feed_url.replace("https://", "webcal://", 1).replace("http://", "webcal://", 1),
+        "conflicts": conflicts,
     })
 
 
@@ -139,6 +219,50 @@ def calendar_download_pdf(request, year, month):
     response = HttpResponse(calendar_pdf(year, month, occurrences, title), content_type="application/pdf")
     response["Content-Disposition"] = f'attachment; filename="bethel-calendar-{year}-{month:02d}.pdf"'
     return response
+
+
+def calendar_feed(request, token):
+    try:
+        payload = signing.loads(token, salt="events.calendar-feed")
+        user = get_user_model().objects.get(pk=payload["user"], is_active=True)
+    except (signing.BadSignature, KeyError, get_user_model().DoesNotExist):
+        raise Http404
+    if payload.get("credential") != user.password[-16:]:
+        raise Http404
+    today = timezone.localdate()
+    occurrences = Event.occurrences_between(today - timedelta(days=30), today + timedelta(days=730))
+    response = HttpResponse(
+        calendar_ics(occurrences, "Bethel Church Calendar"), content_type="text/calendar; charset=utf-8"
+    )
+    response["Content-Disposition"] = 'inline; filename="bethel-calendar.ics"'
+    response["Cache-Control"] = "private, max-age=900"
+    return response
+
+
+@login_required
+@require_POST
+def calendar_conflict_action(request, year, month, event_a, event_b, occurrence_date):
+    first = get_object_or_404(Event, pk=min(event_a, event_b))
+    second = get_object_or_404(Event, pk=max(event_a, event_b))
+    if not (request.user.can_edit_event(first) or request.user.can_edit_event(second) or request.user.can_manage_announcements):
+        raise PermissionDenied
+    try:
+        conflict_date = date.fromisoformat(occurrence_date)
+    except ValueError:
+        raise Http404
+    action = request.POST.get("action")
+    if action == "reopen":
+        EventConflictResolution.objects.filter(event_a=first, event_b=second, occurrence_date=conflict_date).delete()
+        messages.info(request, "The overlap is active again for review.")
+    elif action in {EventConflictResolution.Status.HANDLED, EventConflictResolution.Status.ALLOWED}:
+        EventConflictResolution.objects.update_or_create(
+            event_a=first, event_b=second, occurrence_date=conflict_date,
+            defaults={"status": action, "note": request.POST.get("note", "")[:300], "resolved_by": request.user},
+        )
+        messages.success(request, "The scheduling conflict was updated.")
+    params = {key: request.POST[key] for key in ("ministry", "activities") if request.POST.get(key)}
+    url = reverse("events:calendar_month", args=[year, month])
+    return redirect(url + (f"?{urlencode(params)}" if params else "") + "#calendar-conflicts")
 
 
 @login_required
