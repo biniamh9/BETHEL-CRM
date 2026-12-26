@@ -836,6 +836,54 @@ class ChildYouthRecordsTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "already exists")
 
+    def test_roster_can_be_filtered_by_school_group(self):
+        profiles = [
+            ("Prek", ChildProfile.Grade.PREK),
+            ("Primary", ChildProfile.Grade.G2),
+            ("Elementary", ChildProfile.Grade.G4),
+            ("Middle", ChildProfile.Grade.G7),
+            ("High", ChildProfile.Grade.G11),
+            ("YoungAdult", ChildProfile.Grade.YOUTH),
+            ("Unassigned", ""),
+        ]
+        for first_name, grade in profiles:
+            ChildProfile.objects.create(
+                ministry=self.ministry, first_name=first_name, last_name="Student", grade=grade,
+            )
+        self.client.force_login(self.leader)
+        url = reverse("ministries:child_list", args=[self.ministry.slug])
+
+        response = self.client.get(url, {"group": "middle"})
+        self.assertContains(response, "Middle Student")
+        self.assertNotContains(response, "Primary Student")
+        self.assertContains(response, "Middle school")
+
+        response = self.client.get(url, {"group": "high"})
+        self.assertContains(response, "High Student")
+        self.assertContains(response, "YoungAdult Student")
+        self.assertNotContains(response, "Elementary Student")
+
+        response = self.client.get(url, {"group": "unassigned"})
+        self.assertContains(response, "Unassigned Student")
+        self.assertContains(response, "Grade needed")
+        self.assertNotContains(response, "Prek Student")
+
+    def test_roster_flags_possible_duplicate_names(self):
+        ChildProfile.objects.create(
+            ministry=self.ministry, first_name="Miriam", last_name="Tesfay",
+            birth_month=6, birth_day=3, grade=ChildProfile.Grade.G2,
+        )
+        ChildProfile.objects.create(
+            ministry=self.ministry, first_name="  MIRIAM ", last_name="TESFAY",
+            birth_month=7, birth_day=9, grade=ChildProfile.Grade.G3,
+        )
+        self.client.force_login(self.leader)
+        response = self.client.get(reverse("ministries:child_list", args=[self.ministry.slug]))
+        self.assertContains(response, "Review possible duplicates")
+        self.assertContains(response, "Possible duplicate", count=3)
+        self.assertContains(response, "June 3")
+        self.assertContains(response, "July 9")
+
     def test_annual_transfer_references_private_profile(self):
         child = ChildProfile.objects.create(
             ministry=self.ministry, first_name="Miriam", last_name="Tesfay", birth_date=date(2018, 6, 3),

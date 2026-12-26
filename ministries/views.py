@@ -819,13 +819,73 @@ def _get_children_ministry(request, slug, *, edit=True):
 def child_list(request, slug):
     ministry = _get_children_ministry(request, slug, edit=True)
     children = ministry.child_profiles.all()
-    if request.GET.get("inactive") != "1":
+    include_inactive = request.GET.get("inactive") == "1"
+    if not include_inactive:
         children = children.filter(is_active=True)
+
+    grade_groups = {
+        "prek": {
+            "label": "Pre-K / nursery",
+            "grades": [ChildProfile.Grade.INFANT, ChildProfile.Grade.PREK],
+        },
+        "k2": {
+            "label": "K–2nd grade",
+            "grades": [ChildProfile.Grade.K, ChildProfile.Grade.G1, ChildProfile.Grade.G2],
+        },
+        "g35": {
+            "label": "3rd–5th grade",
+            "grades": [ChildProfile.Grade.G3, ChildProfile.Grade.G4, ChildProfile.Grade.G5],
+        },
+        "middle": {
+            "label": "Middle school",
+            "grades": [ChildProfile.Grade.G6, ChildProfile.Grade.G7, ChildProfile.Grade.G8],
+        },
+        "high": {
+            "label": "High school & above",
+            "grades": [
+                ChildProfile.Grade.G9, ChildProfile.Grade.G10, ChildProfile.Grade.G11,
+                ChildProfile.Grade.G12, ChildProfile.Grade.YOUTH, ChildProfile.Grade.GRADUATED,
+            ],
+        },
+        "unassigned": {"label": "Grade not assigned", "grades": [""]},
+    }
+    group_counts = {
+        key: children.filter(grade__in=definition["grades"]).count()
+        for key, definition in grade_groups.items()
+    }
+    group_filter = request.GET.get("group", "").strip()
+    if group_filter in grade_groups:
+        children = children.filter(grade__in=grade_groups[group_filter]["grades"])
+    else:
+        group_filter = ""
+
     q = request.GET.get("q", "").strip()
     if q:
-        children = children.filter(Q(first_name__icontains=q) | Q(last_name__icontains=q) | Q(mother_name__icontains=q) | Q(father_or_guardian_name__icontains=q))
+        children = children.filter(
+            Q(first_name__icontains=q) | Q(middle_name__icontains=q) | Q(last_name__icontains=q)
+            | Q(mother_name__icontains=q) | Q(father_or_guardian_name__icontains=q)
+        )
+
+    visible_children = list(children)
+    names = {}
+    for child in visible_children:
+        normalized_name = " ".join(child.full_name.casefold().split())
+        names.setdefault(normalized_name, []).append(child)
+    duplicate_groups = [matches for matches in names.values() if len(matches) > 1]
+    duplicate_ids = {child.pk for matches in duplicate_groups for child in matches}
+    for child in visible_children:
+        child.possible_duplicate = child.pk in duplicate_ids
+
     return render(request, "ministries/children/list.html", {
-        "ministry": ministry, "children": children, "q": q,
+        "ministry": ministry, "children": visible_children, "q": q,
+        "include_inactive": include_inactive,
+        "grade_groups": grade_groups,
+        "group_counts": group_counts,
+        "group_filter": group_filter,
+        "roster_total": sum(group_counts.values()),
+        "duplicate_groups": duplicate_groups,
+        "duplicate_count": len(duplicate_ids),
+        "unassigned_count": group_counts["unassigned"],
         "birthdays_this_month": ministry.child_profiles.filter(is_active=True, birth_month=timezone.localdate().month),
     })
 
