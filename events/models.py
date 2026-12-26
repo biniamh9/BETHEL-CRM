@@ -363,6 +363,10 @@ class EventConflictResolution(models.Model):
     event_a = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="conflict_resolutions_as_a")
     event_b = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="conflict_resolutions_as_b")
     occurrence_date = models.DateField()
+    applies_to_series = models.BooleanField(
+        default=False,
+        help_text="Apply this decision to every overlapping occurrence of these two recurring events.",
+    )
     status = models.CharField(max_length=10, choices=Status.choices)
     note = models.CharField(max_length=300, blank=True)
     resolved_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")

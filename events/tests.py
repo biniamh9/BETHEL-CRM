@@ -128,6 +128,53 @@ class EventPagesTest(SeededTestCase):
         resolution = EventConflictResolution.objects.get()
         self.assertEqual(resolution.status, EventConflictResolution.Status.ALLOWED)
         self.assertEqual(resolution.note, "Rooms are separate.")
+        self.assertFalse(resolution.applies_to_series)
+
+    def test_recurring_conflict_can_be_allowed_and_reopened_for_entire_series(self):
+        self.login("abraham")
+        ministries = list(Ministry.objects.order_by("pk")[:2])
+        first = Event.objects.create(
+            title="Weekly youth study", start=aware(date(2027, 2, 6), 10),
+            end=aware(date(2027, 2, 6), 12), ministry=ministries[0],
+            repeat=Event.Repeat.WEEKLY, repeat_until=date(2027, 4, 30),
+        )
+        second = Event.objects.create(
+            title="Weekly leadership meeting", start=aware(date(2027, 2, 6), 11),
+            end=aware(date(2027, 2, 6), 13), ministry=ministries[1],
+            repeat=Event.Repeat.WEEKLY, repeat_until=date(2027, 4, 30),
+        )
+        action = reverse(
+            "events:calendar_conflict_action", args=[2027, 2, first.pk, second.pk, "2027-02-06"]
+        )
+        response = self.client.post(action, {"action": "allowed_series", "note": "Separate rooms every week."})
+        self.assertRedirects(response, reverse("events:calendar_month", args=[2027, 2]) + "#calendar-conflicts")
+        resolution = EventConflictResolution.objects.get()
+        self.assertTrue(resolution.applies_to_series)
+        self.assertEqual(resolution.status, EventConflictResolution.Status.ALLOWED)
+
+        march = self.client.get(reverse("events:calendar_month", args=[2027, 3]))
+        series_conflicts = [
+            conflict for conflict in march.context["conflicts"]
+            if {conflict["event_a"].pk, conflict["event_b"].pk} == {first.pk, second.pk}
+        ]
+        self.assertGreater(len(series_conflicts), 1)
+        self.assertTrue(all(conflict["resolution_is_series"] for conflict in series_conflicts))
+        self.assertContains(march, "Entire recurring series")
+        self.assertContains(march, "Reopen entire series")
+
+        reopen = reverse(
+            "events:calendar_conflict_action", args=[2027, 3, first.pk, second.pk, "2027-03-06"]
+        )
+        response = self.client.post(reopen, {"action": "reopen_series"})
+        self.assertRedirects(response, reverse("events:calendar_month", args=[2027, 3]) + "#calendar-conflicts")
+        self.assertFalse(EventConflictResolution.objects.exists())
+        reopened_page = self.client.get(reverse("events:calendar_month", args=[2027, 3]))
+        reopened_conflicts = [
+            conflict for conflict in reopened_page.context["conflicts"]
+            if {conflict["event_a"].pk, conflict["event_b"].pk} == {first.pk, second.pk}
+        ]
+        self.assertTrue(all(conflict["resolution"] is None for conflict in reopened_conflicts))
+        self.assertContains(reopened_page, "Allow entire series")
 
     def test_calendar_downloads_ics_and_pdf(self):
         self.login("abraham")

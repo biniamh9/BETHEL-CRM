@@ -81,14 +81,33 @@ def _calendar_conflicts(occurrences):
                         "date": occurrence_date, "first": first, "second": second,
                         "event_a": event_a, "event_b": event_b,
                     })
+    conflict_dates = {conflict["date"] for conflict in conflicts}
+    conflict_event_ids = {
+        event.pk for conflict in conflicts for event in (conflict["event_a"], conflict["event_b"])
+    }
+    resolution_qs = EventConflictResolution.objects.filter(
+        Q(occurrence_date__in=conflict_dates) | Q(applies_to_series=True),
+        event_a_id__in=conflict_event_ids,
+        event_b_id__in=conflict_event_ids,
+    ).select_related("resolved_by")
     resolutions = {
         (resolution.event_a_id, resolution.event_b_id, resolution.occurrence_date): resolution
-        for resolution in EventConflictResolution.objects.filter(
-            occurrence_date__in={conflict["date"] for conflict in conflicts}
-        ).select_related("resolved_by")
+        for resolution in resolution_qs if not resolution.applies_to_series
+    }
+    series_resolutions = {
+        (resolution.event_a_id, resolution.event_b_id): resolution
+        for resolution in resolution_qs if resolution.applies_to_series
     }
     for conflict in conflicts:
-        conflict["resolution"] = resolutions.get((conflict["event_a"].pk, conflict["event_b"].pk, conflict["date"]))
+        pair = (conflict["event_a"].pk, conflict["event_b"].pk)
+        conflict["resolution"] = resolutions.get((*pair, conflict["date"])) or series_resolutions.get(pair)
+        conflict["resolution_is_series"] = bool(
+            conflict["resolution"] and conflict["resolution"].applies_to_series
+        )
+        conflict["has_recurring_event"] = (
+            conflict["event_a"].repeat != Event.Repeat.NONE
+            or conflict["event_b"].repeat != Event.Repeat.NONE
+        )
     return conflicts
 
 
@@ -251,13 +270,38 @@ def calendar_conflict_action(request, year, month, event_a, event_b, occurrence_
     except ValueError:
         raise Http404
     action = request.POST.get("action")
-    if action == "reopen":
+    if action == "reopen_series":
+        EventConflictResolution.objects.filter(
+            event_a=first, event_b=second, applies_to_series=True,
+        ).delete()
+        messages.info(request, "The recurring-series overlap is active again for review.")
+    elif action == "reopen":
         EventConflictResolution.objects.filter(event_a=first, event_b=second, occurrence_date=conflict_date).delete()
         messages.info(request, "The overlap is active again for review.")
+    elif action == "allowed_series":
+        if first.repeat == Event.Repeat.NONE and second.repeat == Event.Repeat.NONE:
+            messages.error(request, "A series approval requires at least one recurring event.")
+        else:
+            EventConflictResolution.objects.filter(
+                event_a=first, event_b=second, applies_to_series=True,
+            ).exclude(occurrence_date=conflict_date).delete()
+            EventConflictResolution.objects.update_or_create(
+                event_a=first, event_b=second, occurrence_date=conflict_date,
+                defaults={
+                    "status": EventConflictResolution.Status.ALLOWED,
+                    "applies_to_series": True,
+                    "note": request.POST.get("note", "")[:300],
+                    "resolved_by": request.user,
+                },
+            )
+            messages.success(request, "The overlap was approved for the entire recurring series.")
     elif action in {EventConflictResolution.Status.HANDLED, EventConflictResolution.Status.ALLOWED}:
         EventConflictResolution.objects.update_or_create(
             event_a=first, event_b=second, occurrence_date=conflict_date,
-            defaults={"status": action, "note": request.POST.get("note", "")[:300], "resolved_by": request.user},
+            defaults={
+                "status": action, "applies_to_series": False,
+                "note": request.POST.get("note", "")[:300], "resolved_by": request.user,
+            },
         )
         messages.success(request, "The scheduling conflict was updated.")
     params = {key: request.POST[key] for key in ("ministry", "activities") if request.POST.get(key)}
