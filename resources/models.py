@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator
 from django.db import models
 from django.db.models import Q
+from django.utils import timezone
 
 ALLOWED_EXTENSIONS = [
     "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv", "rtf", "odt",
@@ -92,3 +93,48 @@ class Resource(models.Model):
         if user.is_church_admin or self.uploaded_by_id == user.pk:
             return True
         return bool(self.ministry_id) and user.can_edit_ministry(self.ministry)
+
+
+class MarketplaceListing(models.Model):
+    """A church-community notice for items people may want to buy or exchange."""
+
+    class Kind(models.TextChoices):
+        BOOK = "book", "Book"
+        MUSIC = "music", "Music"
+        OTHER = "other", "Other item"
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        PUBLISHED = "published", "Published"
+        SOLD = "sold", "Sold / no longer available"
+        CLOSED = "closed", "Closed"
+
+    title = models.CharField(max_length=150)
+    kind = models.CharField(max_length=12, choices=Kind.choices, default=Kind.OTHER)
+    description = models.TextField()
+    price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    price_note = models.CharField(max_length=120, blank=True, help_text="For example: free, make an offer, or per copy.")
+    contact_name = models.CharField(max_length=120)
+    contact_phone = models.CharField(max_length=40, blank=True)
+    contact_email = models.EmailField(blank=True)
+    meeting_details = models.CharField(max_length=240, blank=True, help_text="Safe public instructions for arranging a handoff.")
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT, db_index=True)
+    expires_on = models.DateField(null=True, blank=True, help_text="Leave empty until the item is sold or closed.")
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="marketplace_listings")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def is_current(self):
+        today = timezone.localdate()
+        return self.status == self.Status.PUBLISHED and (not self.expires_on or self.expires_on >= today)
+
+    def clean(self):
+        if not (self.contact_phone or self.contact_email):
+            raise ValidationError({"contact_phone": "Add a phone number or email so interested people can contact you."})

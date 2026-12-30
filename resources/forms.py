@@ -1,7 +1,7 @@
 from django import forms
 from django.conf import settings
 
-from .models import Resource
+from .models import MarketplaceListing, Resource
 
 
 class ResourceForm(forms.ModelForm):
@@ -25,3 +25,13 @@ class ResourceForm(forms.ModelForm):
             self.fields["file"].help_text = f"Up to {settings.MAX_UPLOAD_MB} MB."
         if not user.is_leadership:  # members can't post; view guards this too
             self.fields["audience"].choices = [c for c in Resource.Audience.choices if c[0] == "members"]
+
+
+class MarketplaceListingForm(forms.ModelForm):
+    class Meta:
+        model = MarketplaceListing
+        fields = ("title", "kind", "description", "price", "price_note", "contact_name", "contact_phone", "contact_email", "meeting_details", "status", "expires_on")
+        widgets = {
+            "description": forms.Textarea(attrs={"rows": 4}),
+            "expires_on": forms.DateInput(attrs={"type": "date"}),
+        }

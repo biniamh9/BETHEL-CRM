@@ -9,4 +9,5 @@ urlpatterns = [
     path("archive/", views.public_archive, name="archive"),
     path("archive/albums/<slug:slug>/", views.public_album_detail, name="album_detail"),
     path("<int:pk>/open/", views.public_resource_open, name="open"),
+    path("marketplace/", views.public_marketplace, name="marketplace"),
 ]

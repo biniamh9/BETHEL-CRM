@@ -1,0 +1,12 @@
+{% extends "base_portal.html" %}
+{% block page_title %}Community marketplace{% endblock %}
+{% block content %}
+<div class="page-head"><div><span class="eyebrow">Community</span><h1>Marketplace notices</h1><p class="muted small">Share books, music, and other items with the church community.</p></div><div class="actions"><a class="btn btn-primary btn-sm" href="{% url 'resources:marketplace_new' %}">+ New listing</a><a class="btn btn-ghost btn-sm" href="{% url 'public_resources:marketplace' %}" target="_blank" rel="noopener">View public page ↗</a></div></div>
+<div class="panel"><ul class="res-list">
+{% for listing in listings %}<li>
+  <div class="res-icon">{{ listing.get_kind_display|slice:":4"|upper }}</div>
+  <div class="res-body"><b>{{ listing.title }}</b> <span class="badge {% if listing.status == 'published' %}active{% endif %}">{{ listing.get_status_display }}</span><div class="small muted">{{ listing.get_kind_display }} · {{ listing.contact_name }} · added {{ listing.created_at|date:"M j, Y" }}</div><div class="small">{{ listing.description|truncatewords:30 }}</div></div>
+  <div class="res-actions"><a class="btn btn-ghost btn-sm" href="{% url 'resources:marketplace_edit' listing.pk %}">Edit</a><form method="post" action="{% url 'resources:marketplace_delete' listing.pk %}" onsubmit="return confirm('Remove this listing?')" style="display:inline">{% csrf_token %}<button class="btn btn-danger btn-sm">Remove</button></form></div>
+</li>{% empty %}<li class="empty" style="display:block">No marketplace notices yet. Add the first one.</li>{% endfor %}
+</ul></div>
+{% endblock %}

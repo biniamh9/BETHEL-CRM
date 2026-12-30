@@ -12,8 +12,8 @@ from ministries.models import Ministry
 from ministries.models import GalleryAlbum
 from events.models import Event
 
-from .forms import ResourceForm
-from .models import Resource
+from .forms import MarketplaceListingForm, ResourceForm
+from .models import MarketplaceListing, Resource
 
 
 def public_resource_list(request):
@@ -81,6 +81,20 @@ def public_resource_open(request, pk):
                             filename=resource.filename)
     except NotImplementedError:
         return redirect(resource.file.url)
+
+
+def public_marketplace(request):
+    listings = MarketplaceListing.objects.filter(status=MarketplaceListing.Status.PUBLISHED).order_by("-created_at")
+    today = timezone.localdate()
+    listings = listings.filter(Q(expires_on__isnull=True) | Q(expires_on__gte=today))
+    kind = request.GET.get("kind", "")
+    if kind in MarketplaceListing.Kind.values:
+        listings = listings.filter(kind=kind)
+    return render(request, "resources/public_marketplace.html", {
+        "listings": listings,
+        "kinds": MarketplaceListing.Kind.choices,
+        "kind": kind,
+    })
 
 
 @login_required
@@ -157,3 +171,42 @@ def delete(request, pk):
         resource.delete()
         messages.success(request, "Resource deleted.")
     return redirect("resources:list")
+
+
+@login_required
+def marketplace_list(request):
+    if not request.user.is_leadership:
+        raise PermissionDenied
+    listings = MarketplaceListing.objects.select_related("created_by")
+    return render(request, "resources/marketplace_list.html", {"listings": listings})
+
+
+@login_required
+def marketplace_edit(request, pk=None):
+    if not request.user.is_leadership:
+        raise PermissionDenied
+    listing = get_object_or_404(MarketplaceListing, pk=pk) if pk else None
+    if listing and not (request.user.is_church_admin or listing.created_by_id == request.user.pk):
+        raise PermissionDenied
+    form = MarketplaceListingForm(request.POST or None, instance=listing)
+    if request.method == "POST" and form.is_valid():
+        obj = form.save(commit=False)
+        if not obj.created_by_id:
+            obj.created_by = request.user
+        obj.save()
+        messages.success(request, f"Saved marketplace listing: {obj.title}.")
+        return redirect("resources:marketplace_list")
+    return render(request, "resources/marketplace_form.html", {"form": form, "listing": listing})
+
+
+@login_required
+def marketplace_delete(request, pk):
+    if not request.user.is_leadership:
+        raise PermissionDenied
+    listing = get_object_or_404(MarketplaceListing, pk=pk)
+    if not (request.user.is_church_admin or listing.created_by_id == request.user.pk):
+        raise PermissionDenied
+    if request.method == "POST":
+        listing.delete()
+        messages.success(request, "Marketplace listing removed.")
+    return redirect("resources:marketplace_list")
