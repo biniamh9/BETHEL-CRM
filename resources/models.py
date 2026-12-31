@@ -12,6 +12,13 @@ ALLOWED_EXTENSIONS = [
     "jpg", "jpeg", "png", "gif", "webp", "heic", "mp3", "m4a", "wav", "mp4", "mov", "zip",
 ]
 
+MARKETPLACE_IMAGE_EXTENSIONS = ["jpg", "jpeg", "png", "webp"]
+
+
+def validate_marketplace_image_size(f):
+    if f.size > 950 * 1024:
+        raise ValidationError("Product photos must be 950 KB or smaller. Resize or optimize the photo before uploading.")
+
 
 def validate_size(f):
     limit = getattr(settings, "MAX_UPLOAD_MB", 25)
@@ -101,7 +108,8 @@ class MarketplaceListing(models.Model):
     class Kind(models.TextChoices):
         BOOK = "book", "Book"
         MUSIC = "music", "Music"
-        OTHER = "other", "Other item"
+        APPAREL = "apparel", "T-shirts & apparel"
+        OTHER = "other", "Other church merch"
 
     class Status(models.TextChoices):
         DRAFT = "draft", "Draft"
@@ -112,6 +120,9 @@ class MarketplaceListing(models.Model):
     title = models.CharField(max_length=150)
     kind = models.CharField(max_length=12, choices=Kind.choices, default=Kind.OTHER)
     description = models.TextField()
+    image = models.FileField(upload_to="marketplace/%Y/%m/", blank=True,
+                             validators=[FileExtensionValidator(MARKETPLACE_IMAGE_EXTENSIONS), validate_marketplace_image_size],
+                             help_text="Optional product photo (JPG, PNG, or WebP; max 950 KB).")
     price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     price_note = models.CharField(max_length=120, blank=True, help_text="For example: free, make an offer, or per copy.")
     contact_name = models.CharField(max_length=120)

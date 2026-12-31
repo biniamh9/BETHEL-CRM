@@ -188,12 +188,15 @@ def marketplace_edit(request, pk=None):
     listing = get_object_or_404(MarketplaceListing, pk=pk) if pk else None
     if listing and not (request.user.is_church_admin or listing.created_by_id == request.user.pk):
         raise PermissionDenied
-    form = MarketplaceListingForm(request.POST or None, instance=listing)
+    old_image = listing.image if listing and listing.image else None
+    form = MarketplaceListingForm(request.POST or None, request.FILES or None, instance=listing)
     if request.method == "POST" and form.is_valid():
         obj = form.save(commit=False)
         if not obj.created_by_id:
             obj.created_by = request.user
         obj.save()
+        if old_image and obj.image and old_image.name != obj.image.name:
+            old_image.delete(save=False)
         messages.success(request, f"Saved marketplace listing: {obj.title}.")
         return redirect("resources:marketplace_list")
     return render(request, "resources/marketplace_form.html", {"form": form, "listing": listing})
@@ -207,6 +210,8 @@ def marketplace_delete(request, pk):
     if not (request.user.is_church_admin or listing.created_by_id == request.user.pk):
         raise PermissionDenied
     if request.method == "POST":
+        if listing.image:
+            listing.image.delete(save=False)
         listing.delete()
         messages.success(request, "Marketplace listing removed.")
     return redirect("resources:marketplace_list")

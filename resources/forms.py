@@ -1,7 +1,9 @@
 from django import forms
 from django.conf import settings
+from django.core.files.base import ContentFile
 
 from .models import MarketplaceListing, Resource
+from core.image_processing import ImageProcessingError, optimize_image_upload, validate_image_upload
 
 
 class ResourceForm(forms.ModelForm):
@@ -30,8 +32,27 @@ class ResourceForm(forms.ModelForm):
 class MarketplaceListingForm(forms.ModelForm):
     class Meta:
         model = MarketplaceListing
-        fields = ("title", "kind", "description", "price", "price_note", "contact_name", "contact_phone", "contact_email", "meeting_details", "status", "expires_on")
+        fields = ("title", "kind", "image", "description", "price", "price_note", "contact_name", "contact_phone", "contact_email", "meeting_details", "status", "expires_on")
         widgets = {
             "description": forms.Textarea(attrs={"rows": 4}),
             "expires_on": forms.DateInput(attrs={"type": "date"}),
+            "image": forms.ClearableFileInput(attrs={"accept": ".jpg,.jpeg,.png,.webp", "data-optimize-image": "1"}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not settings.UPLOADS_ENABLED:
+            self.fields.pop("image")
+
+    def clean_image(self):
+        upload = self.cleaned_data.get("image")
+        if not upload:
+            return upload
+        try:
+            validate_image_upload(upload)
+            data, filename, content_type = optimize_image_upload(upload)
+        except ImageProcessingError as exc:
+            raise forms.ValidationError(str(exc)) from exc
+        optimized = ContentFile(data, name=filename)
+        optimized.content_type = content_type
+        return optimized

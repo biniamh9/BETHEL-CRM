@@ -1072,3 +1072,6 @@ html{scroll-behavior:smooth}body{background:var(--surface)}
 
 /* Portal event programme editor */
 .event-program-editor{border-top:4px solid var(--gold)}.event-program-editor .panel-head{background:#fff9e8}.event-program-editor .panel-body>p:first-child{max-width:780px;line-height:1.65}.program-format-example{margin:14px 0 20px;padding:14px 16px;overflow-x:auto;border-left:4px solid var(--gold);background:#0f1b31;color:#f5d47d}.program-format-example code{white-space:nowrap;font-size:.86rem}
+/* Church merch product imagery */
+.market-card-image{display:block;width:calc(100% + 68px);height:220px;margin:-34px -34px 26px;object-fit:cover;background:#eee8dc}.merch-card h2{margin-top:.35em}.market-thumb{display:block;width:46px;height:52px;border-radius:8px;object-fit:cover}.market-contact{display:grid;gap:7px;width:100%;margin-top:auto;padding-top:18px;border-top:1px solid #d8d0c3;color:#596273;font-size:.88rem}.market-contact a{color:#8e2a2c;font-weight:700;text-decoration:none}.market-contact a:hover{text-decoration:underline}
+@media(max-width:700px){.market-card-image{width:calc(100% + 40px);height:190px;margin:-24px -20px 22px}}

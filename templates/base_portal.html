@@ -43,7 +43,7 @@
       <a href="{% url 'events:upcoming' %}" class="{% if '/portal/events/' in path %}on{% endif %}">{% include "partials/icon.html" with i="events" %}Upcoming events</a>
       {% if user.can_manage_announcements %}<a href="{% url 'events:announcements' %}" class="{% if '/portal/announcements/' in path %}on{% endif %}">{% include "partials/icon.html" with i="events" %}Sunday announcements</a>{% endif %}
       <a href="{% url 'resources:list' %}" class="{% if '/portal/resources/' in path %}on{% endif %}">{% include "partials/icon.html" with i="resources" %}Resources</a>
-      {% if user.is_leadership %}<a href="{% url 'resources:marketplace_list' %}" class="{% if '/portal/resources/marketplace/' in path %}on{% endif %}">{% include "partials/icon.html" with i="resources" %}Community marketplace</a>{% endif %}
+      {% if user.is_leadership %}<a href="{% url 'resources:marketplace_list' %}" class="{% if '/portal/resources/marketplace/' in path %}on{% endif %}">{% include "partials/icon.html" with i="resources" %}Church merch</a>{% endif %}
 
       <h4>Community</h4>
       <a href="{% url 'ministries:birthday_list' %}" class="{% if '/portal/ministries/birthdays/' in path %}on{% endif %}">{% include "partials/icon.html" with i="events" %}Birthday wall</a>

@@ -1,9 +1,9 @@
 {% extends "base_portal.html" %}{% load church %}
 {% block page_title %}{% if listing %}Edit marketplace listing{% else %}New marketplace listing{% endif %}{% endblock %}
 {% block content %}
-<div class="page-head"><div><span class="eyebrow">Community marketplace</span><h1>{% if listing %}Edit listing{% else %}Announce an item{% endif %}</h1><p class="muted small">Post a book, music item, or another church-community notice. Buyers arrange payment and handoff directly with the contact person.</p></div></div>
-<form method="post" class="form-panel">{% csrf_token %}
-  <div class="panel"><div class="panel-body">{% form_fields form "title,kind,description" %}<div class="form-row">{% form_fields form "price,price_note" %}</div></div></div>
+<div class="page-head"><div><span class="eyebrow">Church merch & marketplace</span><h1>{% if listing %}Edit listing{% else %}Add church merch{% endif %}</h1><p class="muted small">Share books, music, T-shirts, apparel, and other church items. Buyers arrange payment and handoff directly with the contact person.</p></div></div>
+<form method="post" enctype="multipart/form-data" class="form-panel">{% csrf_token %}
+  <div class="panel"><div class="panel-body">{% form_fields form "title,kind,image,description" %}<div class="form-row">{% form_fields form "price,price_note" %}</div><p class="small muted">Product photos must be JPG, PNG, or WebP under 950 KB.</p></div></div>
   <div class="panel"><div class="panel-head"><h3>Contact and handoff</h3><span class="small muted">Only include contact details you approve for public display.</span></div><div class="panel-body">{% form_fields form "contact_name,contact_phone,contact_email,meeting_details" %}</div></div>
   <div class="panel"><div class="panel-head"><h3>Publishing</h3><span class="small muted">Drafts remain private until you publish them.</span></div><div class="panel-body"><div class="form-row">{% form_fields form "status,expires_on" %}</div></div></div>
   <div class="form-actions"><button class="btn btn-primary">Save listing</button><a class="btn btn-ghost" href="{% url 'resources:marketplace_list' %}">Cancel</a></div>
