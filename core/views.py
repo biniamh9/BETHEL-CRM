@@ -73,6 +73,22 @@ def home(request):
     )
     if daily_verse is None:
         daily_verse = published_verses.first()
+    # Keep the New Year theme visible even before the first scheduled verse is
+    # entered in the portal. Once an administrator publishes a verse, the
+    # database entry automatically takes precedence over this fallback.
+    if daily_verse is None:
+        daily_verse = SimpleNamespace(
+            display_date=date(2027, 1, 1),
+            reference="ዕንባቆም 3:2",
+            verse_text=(
+                "ዎ እግዚኣብሄር፣ እቲ ዘስማዕካኒ ሰማዕኩ ፈራህኩውን። "
+                "ዎ እግዚኣብሄር፣ ንዕዮኻ ኣብ ማእከል ዓመታት ህያው ግበሮ፣ "
+                "ኣብ ማእከል ዓመታት ኣፍልጦ፣ ብቝጥዓ ኸኣ ምሕረት ዘክር።"
+            ),
+            english_reference="Habakkuk 3:2",
+            english_verse_text="O LORD, revive thy work in the midst of the years, in the midst of the years make known; in wrath remember mercy.",
+            reflection="Our 2027 theme: Lord, renew your work among us and lead our church into a year of renewed hope in Christ.",
+        )
     previous_daily_verse = None
     next_daily_verse = None
     if daily_verse:

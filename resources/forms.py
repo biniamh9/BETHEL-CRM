@@ -42,7 +42,13 @@ class MarketplaceListingForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if not settings.UPLOADS_ENABLED:
-            self.fields.pop("image")
+            # Keep the control visible so leaders can see the merch-photo workflow.
+            # Vercel requires Supabase Storage credentials before the upload can be saved.
+            self.fields["image"].disabled = True
+            self.fields["image"].help_text = (
+                "Product photos are temporarily unavailable because Supabase Storage is not configured. "
+                "Add the SUPABASE_S3_* variables in Vercel, then redeploy."
+            )
 
     def clean_image(self):
         upload = self.cleaned_data.get("image")
