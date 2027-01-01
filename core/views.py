@@ -108,6 +108,16 @@ def home(request):
         one_time[0] if one_time else None,
     )
     return render(request, "core/home.html", {
+        "year_verse": SimpleNamespace(
+            reference="ዕንባቆም 3:2",
+            english_reference="Habakkuk 3:2",
+            verse_text=(
+                "ዎ እግዚኣብሄር፣ እቲ ዘስማዕካኒ ሰማዕኩ ፈራህኩውን። "
+                "ዎ እግዚኣብሄር፣ ንዕዮኻ ኣብ ማእከል ዓመታት ህያው ግበሮ፣ "
+                "ኣብ ማእከል ዓመታት ኣፍልጦ፣ ብቝጥዓ ኸኣ ምሕረት ዘክር።"
+            ),
+            english_verse_text="O LORD, revive thy work in the midst of the years, in the midst of the years make known; in wrath remember mercy.",
+        ),
         "daily_verse": daily_verse,
         "previous_daily_verse": previous_daily_verse,
         "next_daily_verse": next_daily_verse,

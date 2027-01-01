@@ -23,6 +23,15 @@
 </section>
 
 {% if daily_verse %}
+<section class="year-verse-feature" aria-labelledby="year-verse-title">
+  <div class="wrap"><div class="year-verse-card">
+    <div class="year-verse-kicker"><span class="eyebrow gold">2027 verse of the year</span><span>Renewed hope in Christ</span></div>
+    <div class="year-verse-grid">
+      <div><p id="year-verse-title" class="year-verse-tigrigna" lang="ti">“{{ year_verse.verse_text }}”</p><strong>{{ year_verse.reference }}</strong></div>
+      <div class="year-verse-english"><p>“{{ year_verse.english_verse_text }}”</p><strong>{{ year_verse.english_reference }}</strong></div>
+    </div>
+  </div></div>
+</section>
 <section class="daily-word" aria-labelledby="daily-word-title">
   <div class="wrap daily-word-card" data-daily-word>
     <header class="daily-word-head">
